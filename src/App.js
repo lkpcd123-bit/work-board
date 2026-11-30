@@ -1214,6 +1214,11 @@ const CSS = `
 
 /* ══ 체크리스트 탭 ══ */
 .ckcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;}
+.ckpills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.ckpill{border:1px solid #DCDFE4;background:#fff;color:#44546F;border-radius:999px;padding:8px 18px;font-size:14px;font-weight:600;cursor:pointer;}
+.ckpill:hover{background:#F1F2F4;}
+.ckpill.on{background:#0C66E4;border-color:#0C66E4;color:#fff;}
+.ckpill em{font-style:normal;margin-left:6px;opacity:.75;font-size:12px;}
 .ckcol{background:#EBECF0;border-radius:12px;padding:12px;}
 .ckcolhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px 12px;min-height:44px;}
 .ckcoltitle{font-size:15px;font-weight:800;display:inline-flex;align-items:center;gap:8px;letter-spacing:-.01em;}
@@ -2641,6 +2646,7 @@ function Board() {
   };
 
   /* ── 재고관리 ── */
+  const [ckSel, setCkSel] = useState("all");
   const [stockTab, setStockTab] = useState("naver");
   const [stockSafeEdit, setStockSafeEdit] = useState({});
   const [stockDragId, setStockDragId] = useState(null);
@@ -3418,9 +3424,14 @@ function Board() {
         </div>
       )}
 
-      {view==="checklist"&&(
-        <div className="ckcols">
-          {CKTABS.map((tab)=>{
+      {view==="checklist"&&(<>
+        <div className="ckpills">
+          {[{id:"all",label:"전체"},...CKTABS].map((t)=>(
+            <button key={t.id} className={"ckpill"+(ckSel===t.id?" on":"")} onClick={()=>setCkSel(t.id)}>{t.label}{t.id!=="all"&&<em>{ckByTab(t.id).filter((c)=>!c.done).length}</em>}</button>
+          ))}
+        </div>
+        <div className="ckcols" style={ckSel==="all"?undefined:{gridTemplateColumns:"minmax(0,1fr)"}}>
+          {CKTABS.filter((t)=>ckSel==="all"||t.id===ckSel).map((tab)=>{
             const isCL=tab.id==="checklist";
             const items=ckByTab(tab.id);
             return (
@@ -3489,7 +3500,7 @@ function Board() {
             );
           })}
         </div>
-      )}
+      </>)}
 
 
       {view==="ai"&&(
