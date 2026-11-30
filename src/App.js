@@ -2646,7 +2646,7 @@ function Board() {
   };
 
   /* ── 재고관리 ── */
-  const [ckSel, setCkSel] = useState("all");
+  const [ckSel, setCkSel] = useState("checklist");
   const [stockTab, setStockTab] = useState("naver");
   const [stockSafeEdit, setStockSafeEdit] = useState({});
   const [stockDragId, setStockDragId] = useState(null);
@@ -3426,12 +3426,12 @@ function Board() {
 
       {view==="checklist"&&(<>
         <div className="ckpills">
-          {[{id:"all",label:"전체"},...CKTABS].map((t)=>(
-            <button key={t.id} className={"ckpill"+(ckSel===t.id?" on":"")} onClick={()=>setCkSel(t.id)}>{t.label}{t.id!=="all"&&<em>{ckByTab(t.id).filter((c)=>!c.done).length}</em>}</button>
+          {CKTABS.map((t)=>(
+            <button key={t.id} className={"ckpill"+(ckSel===t.id?" on":"")} onClick={()=>setCkSel(t.id)}>{t.label}<em>{ckByTab(t.id).filter((c)=>!c.done).length}</em></button>
           ))}
         </div>
-        <div className="ckcols" style={ckSel==="all"?undefined:{gridTemplateColumns:"minmax(0,1fr)"}}>
-          {CKTABS.filter((t)=>ckSel==="all"||t.id===ckSel).map((tab)=>{
+        <div className="ckcols" style={{gridTemplateColumns:"minmax(0,1fr)"}}>
+          {CKTABS.filter((t)=>t.id===ckSel).map((tab)=>{
             const isCL=tab.id==="checklist";
             const items=ckByTab(tab.id);
             return (
