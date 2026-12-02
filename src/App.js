@@ -100,7 +100,8 @@ function ScheduleView({uid, saveBlocks: _save}) {
           const p1=polarXY(rOuter,a1),p2=polarXY(rOuter,a2),p3=polarXY(rInner,a2),p4=polarXY(rInner,a1);
           return `M ${p1.x} ${p1.y} A ${rOuter} ${rOuter} 0 ${large} 1 ${p2.x} ${p2.y} L ${p3.x} ${p3.y} A ${rInner} ${rInner} 0 ${large} 0 ${p4.x} ${p4.y} Z`;
         };
-        const minToAngle=(min)=>(min/1440)*360;
+        const S0=toMin(START_H,START_M),LUNCH_S=toMin(12,30),LUNCH_E=toMin(13,30);
+        const minToAngle=(min)=>(Math.min(Math.max(min-S0,0),totalMin)/totalMin)*360;
         const handleRingClick=(e)=>{
           const svg=e.currentTarget;
           const rect=svg.getBoundingClientRect();
@@ -111,10 +112,11 @@ function ScheduleView({uid, saveBlocks: _save}) {
           if(dist<R_IN-15||dist>R_OUT+15)return;
           let angleDeg=Math.atan2(dx,-dy)*180/Math.PI;
           if(angleDeg<0)angleDeg+=360;
-          let snapped=Math.round((angleDeg/360*1440)/30)*30;
-          if(snapped>=1440)snapped=0;
+          let snapped=S0+Math.round((angleDeg/360*totalMin)/30)*30;
+          if(snapped>=S0+totalMin)snapped=S0+totalMin-30;
+          if(snapped>=LUNCH_S&&snapped<LUNCH_E)return;
           const sh=Math.floor(snapped/60),sm=snapped%60;
-          let endMin=snapped+60;const eh=endMin>=1440?23:Math.floor(endMin/60),em=endMin>=1440?59:endMin%60;
+          let endMin=Math.min(snapped+60,S0+totalMin);const eh=Math.floor(endMin/60),em=endMin%60;
           setScDraft({id:null,title:"",sh,sm,eh,em,color:COLORS[blocks.length%COLORS.length],memo:""});
           setScAddOpen(true);
         };
@@ -179,6 +181,7 @@ function ScheduleView({uid, saveBlocks: _save}) {
                   <div style={{position:"absolute",left:-6,top:-4,width:10,height:10,borderRadius:"50%",background:"#CA3521"}} />
                 </div>;
               })()}
+              <div style={{position:"absolute",left:60,right:8,top:`${blockTop(12,30)}%`,height:`${blockH(12,30,13,30)}%`,background:"repeating-linear-gradient(45deg,#DFE1E6,#DFE1E6 8px,#EBECF0 8px,#EBECF0 16px)",borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,color:"#44546F",zIndex:2,pointerEvents:"none"}}>🍽 점심시간 12:30 ~ 13:30</div>
               {/* 블록 */}
               {blocks.map((b)=>{
                 const top=blockTop(b.sh,b.sm);
@@ -198,6 +201,7 @@ function ScheduleView({uid, saveBlocks: _save}) {
                   const pct=(e.clientY-rect.top)/rect.height;
                   const min=Math.round(pct*totalMin/30)*30;
                   const absMin=toMin(START_H,START_M)+min;
+                  if(absMin>=LUNCH_S&&absMin<LUNCH_E)return;
                   const sh=Math.floor(absMin/60),sm=absMin%60;
                   const eh=Math.floor((absMin+60)/60),em=(absMin+60)%60;
                   setScDraft({id:null,title:"",sh,sm,eh:Math.min(eh,END_H),em:eh>=END_H?0:em,color:COLORS[blocks.length%COLORS.length],memo:""});
@@ -211,18 +215,21 @@ function ScheduleView({uid, saveBlocks: _save}) {
                   {/* 배경 링(빈 시간대, 클릭으로 추가) */}
                   <path d={ringSlicePath(R_OUT,R_IN,0,360)} fill="var(--bg)" stroke="var(--line)" strokeWidth={1} />
                   {/* 시간 눈금 */}
-                  {Array.from({length:24},(_,h)=>{
-                    const angle=minToAngle(h*60);
-                    const isLabel=h%2===0;
-                    const p1=polarXY(R_IN-2,angle),p2=polarXY(isLabel?R_OUT+10:R_OUT+4,angle);
-                    const lp=polarXY(R_OUT+22,angle);
+                  {Array.from({length:10},(_,i)=>{
+                    const mn=S0+i*60,angle=minToAngle(mn);
+                    const p1=polarXY(R_IN-2,angle),p2=polarXY(R_OUT+8,angle);
+                    const lp=polarXY(R_OUT+24,angle);
                     return(
-                      <g key={h}>
-                        <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="var(--ink3)" strokeWidth={isLabel?1.5:1} opacity={isLabel?0.6:0.3} />
-                        {isLabel&&<text x={lp.x} y={lp.y} fontSize={10} fill="var(--ink3)" textAnchor="middle" dominantBaseline="middle">{h}</text>}
+                      <g key={i}>
+                        <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="var(--ink3)" strokeWidth={1.5} opacity={0.5} />
+                        <text x={lp.x} y={lp.y} fontSize={10} fill="var(--ink3)" textAnchor="middle" dominantBaseline="middle">{Math.floor(mn/60)}:{String(mn%60).padStart(2,"0")}</text>
                       </g>
                     );
                   })}
+                  {/* 점심시간 고정 */}
+                  {(()=>{const a1=minToAngle(LUNCH_S),a2=minToAngle(LUNCH_E),mid=polarXY((R_OUT+R_IN)/2,(a1+a2)/2);return(
+                    <g pointerEvents="none"><path d={ringSlicePath(R_OUT,R_IN,a1,a2)} fill="#C1C7D0" stroke="var(--card)" strokeWidth={2} />
+                    <text x={mid.x} y={mid.y} fontSize={10} fontWeight={700} fill="#44546F" textAnchor="middle" dominantBaseline="middle">점심</text></g>);})()}
                   {/* 일정 블록 (원형 슬라이스) */}
                   {blocks.map((b)=>{
                     const a1=minToAngle(toMin(b.sh,b.sm)),a2=minToAngle(toMin(b.eh,b.em));
@@ -236,7 +243,7 @@ function ScheduleView({uid, saveBlocks: _save}) {
                   })}
                   {/* 현재 시각 표시 */}
                   {scDay===defaultDay&&(()=>{
-                    const now=new Date();const angle=minToAngle(toMin(now.getHours(),now.getMinutes()));
+                    const now=new Date();const nm=toMin(now.getHours(),now.getMinutes());if(nm<S0||nm>S0+totalMin)return null;const angle=minToAngle(nm);
                     const p1=polarXY(R_IN-8,angle),p2=polarXY(R_OUT+8,angle),dot=polarXY(R_OUT+8,angle);
                     return(
                       <g pointerEvents="none">
