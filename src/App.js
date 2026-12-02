@@ -1250,6 +1250,8 @@ const CSS = `
 .ckclear{font-size:11.5px;color:var(--danger);font-weight:700;padding:0 6px;background:none;}
 .ckclear:hover{text-decoration:underline;}
 .ckcolbody{display:flex;flex-direction:column;gap:8px;min-height:40px;}
+.ckgrp{font-size:12.5px;font-weight:800;color:#0C66E4;margin:10px 2px 2px;padding-bottom:4px;border-bottom:2px solid #0C66E4;display:flex;align-items:center;gap:6px;}
+.ckgrp em{font-style:normal;font-weight:700;color:var(--ink3);background:#DFE1E6;border-radius:10px;padding:0 7px;font-size:11.5px;}
 .ckempty{text-align:center;font-size:12.5px;color:var(--ink3);padding:20px 8px;}
 .ckrow{background:var(--card);border-radius:8px;box-shadow:var(--sh);padding:11px 13px;border:2px solid transparent;}
 .ckrow:hover{box-shadow:var(--sh2);}
@@ -3472,7 +3474,7 @@ function Board() {
                 </div>
                 <div className="ckcolbody">
                   {items.length===0&&<div className="ckempty">항목이 없습니다</div>}
-                  {items.map((c)=>{
+                  {(()=>{const rc=(c)=>{
                     const dd=dayDiff(c.due);const over=dd!==null&&dd<0&&!c.done;
                     const subs=c.subs||[];const subDone=subs.filter((s)=>s.done).length;
                     const exp=ckExpand[c.id]===true;
@@ -3525,7 +3527,15 @@ function Board() {
                         )}
                       </div>
                     );
-                  })}
+                  };
+                  const gs=[...new Set(items.map((c)=>c.group||""))];
+                  return gs.map((g)=>(
+                    <React.Fragment key={"g"+g}>
+                      {(gs.length>1||g)&&<div className="ckgrp">{g||"분류 없음"}<em>{items.filter((c)=>(c.group||"")===g&&!c.done).length}</em></div>}
+                      {items.filter((c)=>(c.group||"")===g).map(rc)}
+                    </React.Fragment>
+                  ));
+                  })()}
                 </div>
               </div>
             );
@@ -5982,6 +5992,8 @@ function Board() {
           <h2>{ckDraft._new?"새 항목":"항목 상세"} · {CKTABS.find((t)=>t.id===ckDraft.tab)?.label}</h2>
           <div className="modal-body">
             <div className="fld"><label>제목</label><input autoFocus value={ckDraft.title} onChange={(e)=>setCkDraft({...ckDraft,title:e.target.value})} placeholder="예) 여름 특가전 배너 원복" /></div>
+            <div className="fld"><label>분류</label><input list="wb-ckgroups" value={ckDraft.group||""} onChange={(e)=>setCkDraft({...ckDraft,group:e.target.value})} placeholder="예) 매일, 주간, 행사준비 (비워두면 분류 없음)" />
+              <datalist id="wb-ckgroups">{[...new Set(checkitems.map((c)=>c.group).filter(Boolean))].map((g)=><option key={g} value={g} />)}</datalist></div>
             {!isCL&&<><div className="r2">
               <div className="fld"><label>시작일</label><input type="date" value={ckDraft.start||""} onChange={(e)=>setCkDraft({...ckDraft,start:e.target.value})} /></div>
               <div className="fld"><label>종료일 (마감)</label><input type="date" value={ckDraft.due||""} onChange={(e)=>setCkDraft({...ckDraft,due:e.target.value})} /></div>
