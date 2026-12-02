@@ -1461,6 +1461,8 @@ function Board() {
   const [riIssueItem, setRiIssueItem] = useState("");
   const [riIssueText, setRiIssueText] = useState("");
   const [riItemDrag, setRiItemDrag] = useState(null);
+  const [riCatDrag, setRiCatDrag] = useState(null);
+  const [riSubDrag, setRiSubDrag] = useState(null);
   const [riIssueDrag, setRiIssueDrag] = useState(null);
   const [riIssueExpand, setRiIssueExpand] = useState({});
   const [riIssueEditId, setRiIssueEditId] = useState(null);
@@ -1988,6 +1990,9 @@ function Board() {
       sub.items.push(it);
     });
     cats.forEach((c)=>c.subs.forEach((s)=>s.items.sort((a,b)=>(a.order??999)-(b.order??999))));
+    const mn=(arr,k)=>Math.min(...arr.map((x)=>x[k]??1e9));
+    cats.forEach((c)=>c.subs.sort((a,b)=>mn(a.items,"sorder")-mn(b.items,"sorder")));
+    cats.sort((a,b)=>mn(a.subs.flatMap((s)=>s.items),"corder")-mn(b.subs.flatMap((s)=>s.items),"corder"));
     return cats;
   },[rItems]);
   const riCatNames=useMemo(()=>[...new Set(rItems.map((x)=>x.cat))].filter(Boolean).sort(),[rItems]);
@@ -2021,19 +2026,33 @@ function Board() {
   };
   const reorderRi=(cat,sub,fromId,toId)=>{
     if(!canEdit||fromId===toId)return;
-    const group=riTree.find((c)=>c.name===cat)?.subs.find((s)=>s.name===sub)?.items||[];
-    const fi=group.findIndex((x)=>x.id===fromId);
+    let group=riTree.find((c)=>c.name===cat)?.subs.find((s)=>s.name===sub)?.items||[];
+    let fi=group.findIndex((x)=>x.id===fromId);
     const ti=group.findIndex((x)=>x.id===toId);
-    if(fi<0||ti<0)return;
+    if(ti<0)return;
+    if(fi<0){const src=rItems.find((x)=>x.id===fromId);if(!src)return;group=[...group,{...src,cat,sub}];fi=group.length-1;}
     const arr=[...group];
     const [moved]=arr.splice(fi,1);
     arr.splice(ti,0,moved);
     const now=Date.now();
     commit((d)=>({...d,rItems:(d.rItems||[]).map((x)=>{
       const pos=arr.findIndex((a)=>a.id===x.id);
-      return pos>=0?{...x,order:pos,updatedAt:now}:x;
+      return pos>=0?{...x,order:pos,cat:x.id===fromId?cat:x.cat,sub:x.id===fromId?sub:x.sub,updatedAt:now}:x;
     })}),[]);
   };
+  const reorderRiCats=(fromCat,toCat)=>{
+    if(!canEdit||fromCat===toCat)return;
+    const arr=riTree.map((c)=>c.name);const fi=arr.indexOf(fromCat),ti=arr.indexOf(toCat);if(fi<0||ti<0)return;
+    const [m]=arr.splice(fi,1);arr.splice(ti,0,m);const now=Date.now();
+    commit((d)=>({...d,rItems:(d.rItems||[]).map((x)=>x.deleted?x:{...x,corder:arr.indexOf(x.cat),updatedAt:now})}),[]);
+  };
+  const reorderRiSubs=(cat,fromSub,toSub)=>{
+    if(!canEdit||fromSub===toSub)return;
+    const arr=(riTree.find((c)=>c.name===cat)?.subs||[]).map((s)=>s.name);const fi=arr.indexOf(fromSub),ti=arr.indexOf(toSub);if(fi<0||ti<0)return;
+    const [m]=arr.splice(fi,1);arr.splice(ti,0,m);const now=Date.now();
+    commit((d)=>({...d,rItems:(d.rItems||[]).map((x)=>x.cat===cat&&!x.deleted?{...x,sorder:arr.indexOf(x.sub),updatedAt:now}:x)}),[]);
+  };
+  const moveRiToSub=(id,cat,sub)=>{if(!canEdit)return;const now=Date.now();commit((d)=>({...d,rItems:(d.rItems||[]).map((x)=>x.id===id?{...x,cat,sub,updatedAt:now}:x)}),[]);};
 
   const riIssues=useMemo(()=>{
     const out=[];
@@ -3298,7 +3317,9 @@ function Board() {
             const catOpen=!riCollapse[catKey];
             return (
               <div key={cat.name} className="ritop">
-                <div className="rihead" onClick={()=>toggleCollapse(catKey)}>
+                <div className="rihead" onClick={()=>toggleCollapse(catKey)} draggable={canEdit} style={{cursor:canEdit?"grab":"pointer"}}
+                  onDragStart={(e)=>{setRiCatDrag(cat.name);try{e.dataTransfer.setData("text/plain","cat");}catch(err){}}} onDragEnd={()=>setRiCatDrag(null)}
+                  onDragOver={(e)=>{if(riCatDrag!==null)e.preventDefault();}} onDrop={(e)=>{e.preventDefault();if(riCatDrag!==null){reorderRiCats(riCatDrag,cat.name);setRiCatDrag(null);}}}>
                   <span className="richev">{catOpen?"▾":"▸"}</span>
                   <span className="ricatname">{cat.name}</span>
                   <span className="ricount">{catDone}/{catItems.length}</span>
@@ -3309,7 +3330,10 @@ function Board() {
                   const subDone=sub.items.filter((it)=>(it.checkins||{})[riDate]).length;
                   return (
                     <div key={sub.name} className="risub">
-                      <div className="risubhead" onClick={()=>toggleCollapse(subKey)}>
+                      <div className="risubhead" onClick={()=>toggleCollapse(subKey)} draggable={canEdit} style={{cursor:canEdit?"grab":"pointer"}}
+                        onDragStart={(e)=>{e.stopPropagation();setRiSubDrag({cat:cat.name,sub:sub.name});try{e.dataTransfer.setData("text/plain","sub");}catch(err){}}} onDragEnd={()=>setRiSubDrag(null)}
+                        onDragOver={(e)=>{if(riSubDrag||riItemDrag)e.preventDefault();}}
+                        onDrop={(e)=>{e.preventDefault();e.stopPropagation();if(riSubDrag){if(riSubDrag.cat===cat.name)reorderRiSubs(cat.name,riSubDrag.sub,sub.name);setRiSubDrag(null);}else if(riItemDrag){moveRiToSub(riItemDrag,cat.name,sub.name);setRiItemDrag(null);}}}>
                         <span className="richev sm">{subOpen?"▾":"▸"}</span>
                         <span className="risubname">{sub.name}</span>
                         <span className="ricount">{subDone}/{sub.items.length}</span>
