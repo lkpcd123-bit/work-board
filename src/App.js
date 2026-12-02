@@ -1831,9 +1831,13 @@ function Board() {
     setCkDraft(null);
   };
   const [ckDrag, setCkDrag] = useState(null);
+  const [ckGrpDrag, setCkGrpDrag] = useState(null);
   const [ckSubDrag, setCkSubDrag] = useState(null);
   const toggleCk=(c)=>{if(!canEdit)return;const willDone=!c.done;commit((d)=>({...d,checkitems:(d.checkitems||[]).map((x)=>x.id===c.id?{...x,done:willDone,doneAt:willDone?Date.now():null,updatedAt:Date.now()}:x)}),[{id:uid(),ts:Date.now(),who:me||"익명",taskId:c.id,taskTitle:c.title,action:c.done?"체크 해제":"체크 완료",detail:""}]);};
-  const reorderCk=(tab,fromId,toId)=>{if(!canEdit||fromId===toId)return;const ordered=ckByTab(tab).filter((x)=>!x.done);const fi=ordered.findIndex((x)=>x.id===fromId);const ti=ordered.findIndex((x)=>x.id===toId);if(fi<0||ti<0)return;const arr=[...ordered];const[moved]=arr.splice(fi,1);arr.splice(ti,0,moved);const now=Date.now();commit((d)=>({...d,checkitems:(d.checkitems||[]).map((x)=>{const pos=arr.findIndex((a)=>a.id===x.id);return pos>=0?{...x,order:pos,updatedAt:now}:x;})}),[])};
+  const reorderCk=(tab,fromId,toId)=>{if(!canEdit||fromId===toId)return;const ordered=ckByTab(tab).filter((x)=>!x.done);const fi=ordered.findIndex((x)=>x.id===fromId);const ti=ordered.findIndex((x)=>x.id===toId);if(fi<0||ti<0)return;const tg=ordered[ti].group||"";const arr=[...ordered];const[moved]=arr.splice(fi,1);arr.splice(ti,0,moved);const now=Date.now();commit((d)=>({...d,checkitems:(d.checkitems||[]).map((x)=>{const pos=arr.findIndex((a)=>a.id===x.id);return pos>=0?{...x,order:pos,group:x.id===fromId?tg:x.group,updatedAt:now}:x;})}),[])};
+  const ckGroupsOf=(items)=>{const m=new Map();items.forEach((c)=>{const g=c.group||"";const o=c.gorder==null?1e9:c.gorder;m.set(g,Math.min(m.has(g)?m.get(g):1e9,o));});return [...m.entries()].map(([g,o],i)=>({g,o,i})).sort((a,b)=>(a.o-b.o)||(a.i-b.i)).map((x)=>x.g);};
+  const reorderCkGroups=(tab,fromG,toG)=>{if(!canEdit||fromG===toG)return;const all=ckByTab(tab);const arr=ckGroupsOf(all);const fi=arr.indexOf(fromG),ti=arr.indexOf(toG);if(fi<0||ti<0)return;const[m]=arr.splice(fi,1);arr.splice(ti,0,m);const now=Date.now();commit((d)=>({...d,checkitems:(d.checkitems||[]).map((x)=>x.tab===tab&&!x.deleted?{...x,gorder:arr.indexOf(x.group||""),updatedAt:now}:x)}),[]);};
+  const moveCkToGroup=(id,g)=>{if(!canEdit)return;const now=Date.now();commit((d)=>({...d,checkitems:(d.checkitems||[]).map((x)=>x.id===id?{...x,group:g,updatedAt:now}:x)}),[]);};
   const removeCk=(c)=>{commit((d)=>({...d,checkitems:(d.checkitems||[]).map((x)=>x.id===c.id?{...x,deleted:true,updatedAt:Date.now()}:x)}),[{id:uid(),ts:Date.now(),who:me||"익명",taskId:c.id,taskTitle:c.title,action:"체크항목 삭제",detail:""}]);setCkDraft(null);};
   const duplicateCk=(c)=>{
     const now=Date.now();
@@ -3528,10 +3532,10 @@ function Board() {
                       </div>
                     );
                   };
-                  const gs=[...new Set(items.map((c)=>c.group||""))];
+                  const gs=ckGroupsOf(items);
                   return gs.map((g)=>(
                     <React.Fragment key={"g"+g}>
-                      {(gs.length>1||g)&&<div className="ckgrp">{g||"분류 없음"}<em>{items.filter((c)=>(c.group||"")===g&&!c.done).length}</em></div>}
+                      {(gs.length>1||g)&&<div className="ckgrp" draggable={canEdit} style={{cursor:canEdit?"grab":"default"}} onDragStart={(e)=>{setCkGrpDrag(g);try{e.dataTransfer.setData("text/plain","grp");}catch(err){}}} onDragEnd={()=>setCkGrpDrag(null)} onDragOver={(e)=>{if(ckGrpDrag!==null||ckDrag)e.preventDefault();}} onDrop={(e)=>{e.preventDefault();if(ckGrpDrag!==null){reorderCkGroups(tab.id,ckGrpDrag,g);setCkGrpDrag(null);}else if(ckDrag){moveCkToGroup(ckDrag,g);setCkDrag(null);}}}>{canEdit&&gs.length>1&&<span style={{opacity:.5,marginRight:2}}>⠿</span>}{g||"분류 없음"}<em>{items.filter((c)=>(c.group||"")===g&&!c.done).length}</em></div>}
                       {items.filter((c)=>(c.group||"")===g).map(rc)}
                     </React.Fragment>
                   ));
