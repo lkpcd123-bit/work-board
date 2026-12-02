@@ -786,6 +786,12 @@ const CSS = `
 .todorow.done .todotx{text-decoration:line-through;color:var(--ink3);}
 .todox{background:none;border:none;color:var(--ink3);cursor:pointer;font-size:16px;}
 .todoin{width:100%;margin-top:8px;}
+.todotog{float:right;font-size:12px;color:var(--ink3);font-weight:600;}
+.todoitem{border-bottom:1px solid var(--line);} .todoitem.dragging{opacity:.4;} .todoitem .todorow{border-bottom:none;cursor:grab;}
+.todorank{width:22px;height:22px;border-radius:50%;background:#0C66E4;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.todopr{color:var(--warn)!important;font-weight:700;}
+.wb .todoexp{background:#EBECF0;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;color:var(--ink2);}
+.todocks{padding:2px 0 8px 34px;display:flex;flex-direction:column;gap:5px;} .todock{display:flex;align-items:center;gap:8px;font-size:13.5px;} .todock input{width:auto;}
 .todobox.over{outline:2px dashed #0C66E4;background:#EEF4FF;}
 .metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;}
 .metric{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:12px 14px;text-align:left;}
@@ -2654,6 +2660,9 @@ function Board() {
 
   /* ── 재고관리 ── */
   const [todoOver, setTodoOver] = useState(false);
+  const [todoDrag, setTodoDrag] = useState(null);
+  const [todoOpen, setTodoOpen] = useState(true);
+  const [todoExp, setTodoExp] = useState({});
   const [ckSel, setCkSel] = useState("checklist");
   const [stockTab, setStockTab] = useState("naver");
   const [stockSafeEdit, setStockSafeEdit] = useState({});
@@ -2817,8 +2826,18 @@ function Board() {
   const importJson=async(file)=>{try{const p=JSON.parse(await file.text());if(!Array.isArray(p.tasks))throw new Error();commit((d)=>mergeData(d,{...emptyData(),...p}),[mkLog("백업 가져오기",null,`${p.tasks.length}건`)]);} catch(e){alert("읽을 수 없는 파일입니다.");}};
 
   /* 오늘 할 일 (내 것, 오늘 + 지난 미완료 이월) */
-  const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&(x.owner||me)===me&&(x.date===t||(!x.done&&x.date<t))).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));},[data.todos,me]);
-  const addTodo=(text,taskId)=>{const v=(text||"").trim();if(!v)return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,taskId:taskId||"",date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
+  const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&(x.owner||me)===me&&(x.date===t||(!x.done&&x.date<t))).sort((a,b)=>((a.rank??1e12)-(b.rank??1e12))||((a.createdAt||0)-(b.createdAt||0)));},[data.todos,me]);
+  const addTodo=(text,taskId)=>{const v=(text||"").trim();if(!v)return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,taskId:taskId||"",rank:Math.max(0,...(d.todos||[]).map((x)=>x.rank||0))+1,date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
+  const reorderTodo=(fromId,toId)=>{
+    if(!fromId||fromId===toId)return;
+    const arr=todayTodos.slice();const fi=arr.findIndex((x)=>x.id===fromId),ti=arr.findIndex((x)=>x.id===toId);
+    if(fi<0||ti<0)return;
+    const [m]=arr.splice(fi,1);arr.splice(ti,0,m);
+    const rk=new Map(arr.map((x,i)=>[x.id,i+1]));const now=Date.now();
+    commit((d)=>({...d,todos:(d.todos||[]).map((x)=>rk.has(x.id)?{...x,rank:rk.get(x.id),updatedAt:now}:x),updatedAt:now}),[]);
+  };
+  const toggleTaskCk=(taskId,ckId)=>{const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((t)=>t.id===taskId?{...t,checklist:(t.checklist||[]).map((c)=>c.id===ckId?{...c,done:!c.done}:c),updatedAt:now,updatedBy:me}:t),updatedAt:now}),[]);};
+  const todoToTask=(td,status)=>{const nid=uid();openNew(status);setDraft((d)=>({...d,id:nid,title:td.text}));patchTodo(td.id,{taskId:nid});};
   const patchTodo=(id,p)=>{const now=Date.now();commit((d)=>({...d,todos:(d.todos||[]).map((x)=>x.id===id?{...x,...p,updatedAt:now}:x),updatedAt:now}),[]);};
 
   /* ── 알림 (공용 보드 전용, 탭 열려있을 때만) ── */
@@ -3094,17 +3113,35 @@ function Board() {
         </div>)}
 
       {view==="board"&&(<>
-        <div className={"todobox"+(todoOver?" over":"")} onDragOver={(e)=>{if(dragId){e.preventDefault();setTodoOver(true);}}} onDragLeave={()=>setTodoOver(false)} onDrop={(e)=>{e.preventDefault();setTodoOver(false);const t=data.tasks.find((x)=>x.id===dragId);if(t)addTodo(t.title,t.id);setDragId(null);}}>
-          <div className="todohd">📝 오늘 할 일 <em>{todayTodos.filter((x)=>!x.done).length}/{todayTodos.length}</em></div>
-          {todayTodos.map((x)=>(
-            <div key={x.id} className={"todorow"+(x.done?" done":"")}>
-              <input type="checkbox" checked={!!x.done} disabled={!canEdit} onChange={()=>patchTodo(x.id,{done:!x.done})} />
-              <span className="todotx">{x.text}{x.date<todayStr()&&<small> · {x.date.slice(5)} 이월</small>}</span>
-              {canEdit&&<button className="todox" onClick={()=>patchTodo(x.id,{deleted:true})}>×</button>}
+        <div className={"todobox"+(todoOver?" over":"")} onDragOver={(e)=>{if(dragId&&!todoDrag){e.preventDefault();setTodoOver(true);}}} onDragLeave={()=>setTodoOver(false)} onDrop={(e)=>{e.preventDefault();setTodoOver(false);if(todoDrag){setTodoDrag(null);setDragId(null);return;}const t=data.tasks.find((x)=>x.id===dragId);if(t)addTodo(t.title,t.id);setDragId(null);}}>
+          <div className="todohd" style={{cursor:"pointer"}} onClick={()=>setTodoOpen((v)=>!v)}>📝 오늘 할 일 <em>{todayTodos.filter((x)=>!x.done).length}/{todayTodos.length}</em><span className="todotog">{todoOpen?"숨기기 ▲":"펼치기 ▼"}</span></div>
+          {todoOpen&&<>
+          {todayTodos.map((x,idx)=>{
+            const tk=x.taskId?data.tasks.find((t)=>t.id===x.taskId&&!t.deleted):null;
+            const ck=tk?(tk.checklist||[]):[];const ckd=ck.filter((c)=>c.done).length;const open=!!todoExp[x.id];
+            const pr=tk?PRIORITIES.find((p)=>p.id===tk.priority):null;
+            return (
+            <div key={x.id} className={"todoitem"+(todoDrag===x.id?" dragging":"")} draggable={canEdit}
+              onDragStart={(e)=>{e.stopPropagation();setTodoDrag(x.id);if(tk)setDragId(tk.id);e.dataTransfer.effectAllowed="move";}}
+              onDragEnd={()=>{setTodoDrag(null);setDragId(null);setOverCol(null);}}
+              onDragOver={(e)=>{if(todoDrag)e.preventDefault();}}
+              onDrop={(e)=>{if(!todoDrag)return;e.preventDefault();e.stopPropagation();reorderTodo(todoDrag,x.id);setTodoDrag(null);setDragId(null);}}>
+              <div className={"todorow"+(x.done?" done":"")}>
+                <span className="todorank">{idx+1}</span>
+                <input type="checkbox" checked={!!x.done} disabled={!canEdit} onChange={()=>patchTodo(x.id,{done:!x.done})} />
+                <span className="todotx" style={{cursor:tk?"pointer":"default"}} onClick={()=>tk&&openTask(tk)}>{tk?tk.title:x.text}{pr&&<small className="todopr"> · {pr.label}</small>}{x.date<todayStr()&&<small> · {x.date.slice(5)} 이월</small>}</span>
+                {ck.length>0&&<button className="todoexp" onClick={()=>setTodoExp({...todoExp,[x.id]:!open})}>체크 {ckd}/{ck.length} {open?"▲":"▼"}</button>}
+                {canEdit&&<button className="todox" onClick={()=>patchTodo(x.id,{deleted:true})}>×</button>}
+              </div>
+              {open&&ck.length>0&&<div className="todocks">{ck.map((c)=>(
+                <label key={c.id} className="todock"><input type="checkbox" checked={!!c.done} disabled={!canEdit} onChange={()=>toggleTaskCk(tk.id,c.id)} /><span style={{textDecoration:c.done?"line-through":"none",color:c.done?"var(--ink3)":"inherit"}}>{c.text}</span></label>
+              ))}</div>}
             </div>
-          ))}
+            );
+          })}
           {todayTodos.length===0&&<span className="hint">{dragId?"여기로 놓아 오늘 할 일에 추가":"아래 업무 카드를 끌어다 놓거나 직접 입력하세요"}</span>}
           {canEdit&&<input className="inp todoin" placeholder="오늘 할 일 입력 후 Enter" onKeyDown={(e)=>{if(e.nativeEvent.isComposing||e.key!=="Enter")return;addTodo(e.target.value);e.target.value="";}} />}
+          </>}
         </div>
       </>)}
 
@@ -3112,7 +3149,7 @@ function Board() {
         <div className="board">{cols.map((col)=>{const items=visible.filter((t)=>t.status===col.id);return(
           <div key={col.id} className="colwrap">
             <div className="colhead"><span>{col.label}</span><em>{items.length}</em></div>
-            <div className={"colbody"+(overCol===col.id?" over":"")} onDragOver={(e)=>{if(dragId){e.preventDefault();setOverCol(col.id);}}} onDragLeave={()=>setOverCol((c)=>c===col.id?null:c)} onDrop={(e)=>{e.preventDefault();const t=data.tasks.find((x)=>x.id===dragId);if(t)moveTask(t,col.id);setDragId(null);setOverCol(null);}}>
+            <div className={"colbody"+(overCol===col.id?" over":"")} onDragOver={(e)=>{if(dragId||todoDrag){e.preventDefault();setOverCol(col.id);}}} onDragLeave={()=>setOverCol((c)=>c===col.id?null:c)} onDrop={(e)=>{e.preventDefault();const t=data.tasks.find((x)=>x.id===dragId);if(t)moveTask(t,col.id);else{const td=(data.todos||[]).find((x)=>x.id===todoDrag);if(td)todoToTask(td,col.id);}setDragId(null);setTodoDrag(null);setOverCol(null);}}>
               {items.length===0&&<div className="empty">{dragId?"여기로 놓기":col.id==="todo"?"업무를 추가해 시작하세요":"비어 있음"}</div>}
               {items.map(renderCard)}
               {canEdit&&<button className="addbtn" onClick={()=>openNew(col.id)}>+ 카드 추가</button>}
