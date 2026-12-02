@@ -32,7 +32,6 @@ const COLUMNS = [
   { id: "doing", label: "진행중" },
   { id: "review", label: "검토·컨펌" },
   { id: "issuecol", label: "이슈" },
-  { id: "done", label: "완료" },
 ];
 const CKTABS = [{id:"checklist",label:"체크리스트"},{id:"event",label:"행사 원복"},{id:"product",label:"상품 원복"}];
 const DEFAULT_CHANNELS = [
