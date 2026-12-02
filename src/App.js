@@ -1214,18 +1214,18 @@ const CSS = `
 .issbtn:hover{border-color:var(--ink3);}
 .fcitem{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);margin-bottom:6px;background:var(--bg);}
 .fcitem.dragging{opacity:.4;}
-.fccheck{width:21px;height:21px;border:2px solid #A9B0A6;border-radius:5px;background:#fff;font-size:11px;color:var(--ok);flex-shrink:0;font-weight:900;display:flex;align-items:center;justify-content:center;}
-.fccheck:hover{border-color:var(--ok);background:#F5FBF7;}
-.fccheck.on{background:var(--ok);border-color:var(--ok);color:#fff;}
+.wb .fccheck{width:22px;height:22px;border:2px solid #44546F;border-radius:5px;background:#fff;font-size:11px;color:var(--ok);flex-shrink:0;font-weight:900;display:flex;align-items:center;justify-content:center;}
+.wb .fccheck:hover{border-color:var(--ok);background:#F5FBF7;}
+.wb .fccheck.on{background:var(--ok);border-color:var(--ok);color:#fff;}
 .fccheck:disabled{opacity:.4;}
 
 
 /* ══ 체크리스트 탭 ══ */
 .ckcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;}
 .ckpills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
-.ckpill{border:1px solid #DCDFE4;background:#fff;color:#44546F;border-radius:999px;padding:8px 18px;font-size:14px;font-weight:600;cursor:pointer;}
-.ckpill:hover{background:#F1F2F4;}
-.ckpill.on{background:#0C66E4;border-color:#0C66E4;color:#fff;}
+.wb .ckpill{border:1px solid #C1C7D0;background:#fff;color:#44546F;border-radius:999px;padding:8px 18px;font-size:14px;font-weight:600;cursor:pointer;}
+.wb .ckpill:hover{background:#F1F2F4;}
+.wb .ckpill.on{background:#0C66E4;border-color:#0C66E4;color:#fff;}
 .ckpill em{font-style:normal;margin-left:6px;opacity:.75;font-size:12px;}
 .ckcol{background:#EBECF0;border-radius:12px;padding:12px;}
 .ckcolhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px 12px;min-height:44px;}
@@ -1244,18 +1244,18 @@ const CSS = `
 .ckrow[draggable=true]{cursor:grab;}
 .ckrow.dragging{opacity:.4;cursor:grabbing;box-shadow:0 0 0 2px var(--pri),var(--sh);}
 .ckrowmain{display:flex;align-items:flex-start;gap:11px;}
-.ckbox{width:22px;height:22px;border:2px solid #8F959C;border-radius:6px;background:#fff;font-size:12px;color:var(--ok);flex-shrink:0;font-weight:900;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+.wb .ckbox{width:24px;height:24px;border:2px solid #44546F;border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(9,30,66,.2);font-size:12px;color:var(--ok);flex-shrink:0;font-weight:900;display:flex;align-items:center;justify-content:center;margin-top:1px;}
 .ccklist{display:flex;flex-direction:column;gap:4px;}
 .ccklist-wrap{margin-bottom:9px;}
 .ccktoggle{background:none;border:none;color:var(--ink3);font-size:10.5px;cursor:pointer;padding:0 0 4px;display:block;}
 .ccktoggle:hover{color:var(--pri);}
 .ccklitem{display:flex;align-items:center;gap:6px;font-size:12px;}
-.ccklitem .ckbox.sm{width:15px;height:15px;font-size:9px;border-radius:4px;}
-.ckbox:hover{border-color:var(--ok);background:#F5FBF7;}
-.ckbox.on{background:var(--ok);border-color:var(--ok);color:#fff;}
-.ckbox.sm{width:18px;height:18px;font-size:10px;}
+.wb .ccklitem .ckbox.sm{width:15px;height:15px;font-size:9px;border-radius:4px;}
+.wb .ckbox:hover{border-color:var(--ok);background:#F5FBF7;}
+.wb .ckbox.on{background:var(--ok);border-color:var(--ok);color:#fff;}
+.wb .ckbox.sm{width:20px;height:20px;font-size:11px;}
 .ckbox:disabled{opacity:.5;}
-.cktitle{font-size:14px;font-weight:700;line-height:1.4;word-break:keep-all;margin-bottom:4px;}
+.cktitle{font-size:15.5px;font-weight:700;line-height:1.4;word-break:keep-all;margin-bottom:4px;}
 .ckrow.done .cktitle{text-decoration:line-through;color:var(--ink3);}
 .cktitle.red{color:#E2445C;}
 .ckmeta{display:flex;gap:5px;flex-wrap:wrap;font-size:12.5px;color:var(--ink3);font-weight:600;}
@@ -1264,7 +1264,7 @@ const CSS = `
 .ckexp{background:none;color:var(--ink3);font-size:11px;padding:2px 5px;flex-shrink:0;}
 .ckexp:hover{color:var(--pri);}
 .cksubs{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;padding-left:33px;}
-.cksub{display:flex;align-items:center;gap:8px;font-size:13px;}
+.cksub{display:flex;align-items:center;gap:10px;font-size:14.5px;}
 .cksubsubs{margin-left:24px;padding-left:12px;border-left:2px solid var(--line2);display:flex;flex-direction:column;gap:5px;margin-top:5px;margin-bottom:5px;}
 .cksubsub{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink3);}
 @media(max-width:1100px){.ckcols{grid-template-columns:1fr;}}
@@ -3475,13 +3475,15 @@ function Board() {
                           <div style={{flex:1,minWidth:0,cursor:"pointer"}} onClick={()=>setCkDraft({...c,subs:c.subs?[...c.subs]:(isCL?[]:undefined)})}>
                             <div className={"cktitle"+(over?" red":"")}>{c.title}</div>
                             <div className={"ckmeta"+(over?" red":"")}>
+                              {!isCL&&<>
                               {c.start&&<span>{c.start.slice(5).replace("-","월 ")}일</span>}
                               {(c.start&&c.due)&&<span>~</span>}
                               {c.due&&<span>{c.due.slice(5).replace("-","월 ")}일{over?` (${Math.abs(dd)}일 지남)`:""}</span>}
                               {!c.start&&!c.due&&<span style={{color:"var(--ink3)"}}>기한 없음</span>}
+                              </>}
                               {isCL&&subs.length>0&&<span>· {subDone}/{subs.length}</span>}
                             </div>
-                            <div className="ckunderline" />
+                            {!isCL&&<div className="ckunderline" />}
                           </div>
                           {isCL&&subs.length>0&&<button className="ckexp" onClick={(e)=>{e.stopPropagation();setCkExpand({...ckExpand,[c.id]:!exp});}}>{exp?"▲":"▼"}</button>}
                           {isCL&&(c.subs||[]).some((s)=>s.done)&&<button className="riedit" onClick={(e)=>{e.stopPropagation();clearCkItem(c);}}>체크 해제</button>}
@@ -5968,11 +5970,11 @@ function Board() {
           <h2>{ckDraft._new?"새 항목":"항목 상세"} · {CKTABS.find((t)=>t.id===ckDraft.tab)?.label}</h2>
           <div className="modal-body">
             <div className="fld"><label>제목</label><input autoFocus value={ckDraft.title} onChange={(e)=>setCkDraft({...ckDraft,title:e.target.value})} placeholder="예) 여름 특가전 배너 원복" /></div>
-            <div className="r2">
+            {!isCL&&<><div className="r2">
               <div className="fld"><label>시작일</label><input type="date" value={ckDraft.start||""} onChange={(e)=>setCkDraft({...ckDraft,start:e.target.value})} /></div>
               <div className="fld"><label>종료일 (마감)</label><input type="date" value={ckDraft.due||""} onChange={(e)=>setCkDraft({...ckDraft,due:e.target.value})} /></div>
             </div>
-            <div className="fld"><label>설명</label><textarea value={ckDraft.desc||""} onChange={(e)=>setCkDraft({...ckDraft,desc:e.target.value})} placeholder="원복 대상, 절차, 참고 링크" /></div>
+            <div className="fld"><label>설명</label><textarea value={ckDraft.desc||""} onChange={(e)=>setCkDraft({...ckDraft,desc:e.target.value})} placeholder="원복 대상, 절차, 참고 링크" /></div></>}
             {isCL&&(
               <div className="sect">
                 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
