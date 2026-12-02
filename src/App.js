@@ -5361,8 +5361,8 @@ function Board() {
         <div className="panel"><h3>보드 컬럼 이름</h3><p className="sub">보드의 5개 컬럼(대기·진행중·검토컨펌·이슈·완료) 이름을 원하는 대로 바꿉니다.</p>
           {cols.map((c)=>(
             <div key={c.id} className="mrow" style={{borderTop:"1px solid var(--line)"}}>
-              <span style={{fontSize:11,fontFamily:"monospace",color:"var(--ink3)",minWidth:70}}>{c.id}</span>
-              <input disabled={!isAdmin} defaultValue={c.label} placeholder={c.label}
+              <span style={{fontSize:12,color:"var(--ink3)",minWidth:70}}>컬럼 {cols.indexOf(c)+1}</span>
+              <input disabled={!canEdit} defaultValue={c.label} placeholder={c.label}
                 onBlur={(e)=>{
                   const v=e.target.value.trim();
                   if(!v||v===c.label)return;
@@ -5370,7 +5370,7 @@ function Board() {
                 }}
                 onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}}
                 style={{flex:1,maxWidth:220,background:"#FBFCFA",border:"1px solid #C4C9C1",padding:"6px 9px",fontSize:13}} />
-              {(data.colLabels||{})[c.id]&&isAdmin&&<button className="del" onClick={()=>commit((d)=>{const cl={...(d.colLabels||{})};delete cl[c.id];return{...d,colLabels:cl,colLabelsUpdatedAt:Date.now()};},[mkLog("컬럼명 초기화",null,c.id)])}>초기화</button>}
+              {(data.colLabels||{})[c.id]&&canEdit&&<button className="del" onClick={()=>commit((d)=>{const cl={...(d.colLabels||{})};delete cl[c.id];return{...d,colLabels:cl,colLabelsUpdatedAt:Date.now()};},[mkLog("컬럼명 초기화",null,c.id)])}>초기화</button>}
             </div>
           ))}
         </div>
