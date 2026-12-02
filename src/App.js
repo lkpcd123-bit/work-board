@@ -6096,39 +6096,6 @@ function Board() {
           </div>
           <div className="modal-body">
           <div className="fld"><label>업무명</label><input autoFocus disabled={!canEdit} value={draft.title} onChange={(e)=>setDraft({...draft,title:e.target.value})} placeholder="예) 쿠팡 락토컷 상세페이지 개편" /></div>
-          <div className="r3">
-            <div className="fld"><label>브랜드</label><select disabled={!canEdit} value={draft.brand||""} onChange={(e)=>setDraft({...draft,brand:e.target.value})}>
-              <option value="">선택 안 함</option>
-              {subsOf("브랜드").map((k)=><option key={k.id} value={k.id}>{k.id}</option>)}
-            </select></div>
-            <div className="fld"><label>채널</label><select disabled={!canEdit} value={draft.channel} onChange={(e)=>setDraft({...draft,channel:e.target.value})}>
-              {topChannels.filter((c)=>c.id!=="브랜드").map((c)=>{
-                const kids=subsOf(c.id);
-                if(!kids.length)return <option key={c.id} value={c.id}>{c.id}</option>;
-                return <optgroup key={c.id} label={c.id}>
-                  <option value={c.id}>{c.id} (전체)</option>
-                  {kids.map((k)=><option key={k.id} value={k.id}>　└ {k.id}</option>)}
-                </optgroup>;
-              })}
-            </select></div>
-            <div className="fld"><label>업무 유형</label><select disabled={!canEdit} value={draft.type} onChange={(e)=>setDraft({...draft,type:e.target.value})}>{(data.types||TYPES).map((t)=><option key={t} value={t}>{t}</option>)}</select></div>
-          </div>
-          <div className="fld"><label>담당자</label>
-            <input list="wb-owners" value={draft.owner} onChange={(e)=>setDraft({...draft,owner:e.target.value})} placeholder="이름 직접 입력 또는 목록 선택" style={{width:"100%",background:"#FBFCFA",border:"1px solid #C4C9C1",padding:"7px 9px",fontSize:13}} />
-            <datalist id="wb-owners">
-              {[...new Set([...owners,...data.members.map((m)=>m.name),me].filter(Boolean))].map((o)=><option key={o} value={o} />)}
-            </datalist>
-            {data.members.length>0&&(
-              <div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:6}}>
-                {[...new Set([...data.members.map((m)=>m.name),me].filter(Boolean))].map((n)=>(
-                  <button key={n} type="button" onClick={()=>setDraft({...draft,owner:n})}
-                    style={{background:draft.owner===n?"#1B4D3E":"#EFF2ED",color:draft.owner===n?"#fff":"#565C64",border:"1px solid #DBDFD9",padding:"4px 10px",fontSize:12,cursor:"pointer",fontFamily:"sans-serif"}}>
-                    {n}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
           <div className="r2">
             <div className="fld"><label>시작일</label><input type="date" disabled={!canEdit} value={draft.start||""} onChange={(e)=>setDraft({...draft,start:e.target.value})} /></div>
             <div className="fld"><label>마감일</label><input type="date" disabled={!canEdit} value={draft.due} onChange={(e)=>setDraft({...draft,due:e.target.value})} /></div>
