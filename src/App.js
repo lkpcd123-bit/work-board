@@ -2826,7 +2826,7 @@ function Board() {
   const importJson=async(file)=>{try{const p=JSON.parse(await file.text());if(!Array.isArray(p.tasks))throw new Error();commit((d)=>mergeData(d,{...emptyData(),...p}),[mkLog("백업 가져오기",null,`${p.tasks.length}건`)]);} catch(e){alert("읽을 수 없는 파일입니다.");}};
 
   /* 오늘 할 일 (내 것, 오늘 + 지난 미완료 이월) */
-  const todoDone=(x)=>{const t=x.taskId?data.tasks.find((k)=>k.id===x.taskId&&!k.deleted):null;return t?t.status==="done":!!x.done;};
+  const todoDone=(x)=>{const t=x.taskId?data.tasks.find((k)=>k.id===x.taskId&&!k.deleted):null;return t?(t.status==="done"||!!t.archived):!!x.done;};
   const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&(x.owner||me)===me&&(x.date===t||(!todoDone(x)&&x.date<t))).sort((a,b)=>((a.rank??1e12)-(b.rank??1e12))||((a.createdAt||0)-(b.createdAt||0)));},[data.todos,data.tasks,me]); // eslint-disable-line react-hooks/exhaustive-deps
   const todayTaskIds=useMemo(()=>new Set(todayTodos.map((x)=>x.taskId).filter(Boolean)),[todayTodos]);
   const addTodo=(text,taskId)=>{const v=(text||"").trim();if(!v)return;if(taskId&&todayTaskIds.has(taskId))return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,taskId:taskId||"",rank:Math.max(0,...(d.todos||[]).map((x)=>x.rank||0))+1,date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
@@ -2843,11 +2843,12 @@ function Board() {
   const toggleTodo=(x)=>{
     const tk=x.taskId?data.tasks.find((k)=>k.id===x.taskId&&!k.deleted):null;
     if(!tk){patchTodo(x.id,{done:!x.done});return;}
-    const now=Date.now(),isDone=tk.status==="done";
+    const now=Date.now(),isDone=tk.status==="done"||!!tk.archived;
+    if(!isDone&&!window.confirm(`"${tk.title}" 업무를 완료 처리하고 보관함으로 보낼까요?`))return;
     commit((d)=>({...d,
       todos:(d.todos||[]).map((y)=>y.id===x.id?{...y,prevStatus:isDone?y.prevStatus:tk.status,updatedAt:now}:y),
-      tasks:d.tasks.map((t)=>t.id===tk.id?{...t,status:isDone?(x.prevStatus&&x.prevStatus!=="done"?x.prevStatus:"todo"):"done",doneAt:isDone?null:now,updatedAt:now,updatedBy:me}:t),
-      updatedAt:now}),[mkLog(isDone?"상태 변경":"업무 완료",tk,"오늘 할 일에서 "+(isDone?"되돌림":"체크"))]);
+      tasks:d.tasks.map((t)=>t.id===tk.id?{...t,archived:!isDone,status:isDone?(x.prevStatus&&x.prevStatus!=="done"?x.prevStatus:"todo"):"done",doneAt:isDone?null:now,updatedAt:now,updatedBy:me}:t),
+      updatedAt:now}),[mkLog(isDone?"아카이브 해제":"업무 완료·보관",tk,"오늘 할 일에서 "+(isDone?"되돌림":"체크"))]);
   };
   const patchTodo=(id,p)=>{const now=Date.now();commit((d)=>({...d,todos:(d.todos||[]).map((x)=>x.id===id?{...x,...p,updatedAt:now}:x),updatedAt:now}),[]);};
 
@@ -3160,7 +3161,7 @@ function Board() {
         <div className="board">{cols.map((col)=>{const items=visible.filter((t)=>t.status===col.id);return(
           <div key={col.id} className="colwrap">
             <div className="colhead"><span>{col.label}</span><em>{items.length}</em></div>
-            <div className={"colbody"+(overCol===col.id?" over":"")} onDragOver={(e)=>{if(dragId||todoDrag){e.preventDefault();setOverCol(col.id);}}} onDragLeave={()=>setOverCol((c)=>c===col.id?null:c)} onDrop={(e)=>{e.preventDefault();const t=data.tasks.find((x)=>x.id===dragId);if(t)moveTask(t,col.id);else{const td=(data.todos||[]).find((x)=>x.id===todoDrag);if(td)todoToTask(td,col.id);}setDragId(null);setTodoDrag(null);setOverCol(null);}}>
+            <div className={"colbody"+(overCol===col.id?" over":"")} onDragOver={(e)=>{if(dragId||todoDrag){e.preventDefault();setOverCol(col.id);}}} onDragLeave={()=>setOverCol((c)=>c===col.id?null:c)} onDrop={(e)=>{e.preventDefault();const t=data.tasks.find((x)=>x.id===dragId);if(t&&t.archived){const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((k)=>k.id===t.id?{...k,archived:false,status:col.id,doneAt:null,updatedAt:now,updatedBy:me}:k),updatedAt:now}),[mkLog("아카이브 해제",t,"오늘 할 일에서 보드로")]);}else if(t)moveTask(t,col.id);else{const td=(data.todos||[]).find((x)=>x.id===todoDrag);if(td)todoToTask(td,col.id);}setDragId(null);setTodoDrag(null);setOverCol(null);}}>
               {items.length===0&&<div className="empty">{dragId?"여기로 놓기":col.id==="todo"?"업무를 추가해 시작하세요":"비어 있음"}</div>}
               {items.map(renderCard)}
               {canEdit&&<button className="addbtn" onClick={()=>openNew(col.id)}>+ 카드 추가</button>}
