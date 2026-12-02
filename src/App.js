@@ -3419,7 +3419,7 @@ function Board() {
                   {items.map((c)=>{
                     const dd=dayDiff(c.due);const over=dd!==null&&dd<0&&!c.done;
                     const subs=c.subs||[];const subDone=subs.filter((s)=>s.done).length;
-                    const exp=ckExpand[c.id]!==false;
+                    const exp=ckExpand[c.id]===true;
                     return (
                       <div key={c.id} draggable={canEdit&&!c.done}
                         onDragStart={(e)=>{setCkDrag(c.id);e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",c.id);}catch(err){}}}
