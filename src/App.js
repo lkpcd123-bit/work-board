@@ -786,6 +786,7 @@ const CSS = `
 .todorow.done .todotx{text-decoration:line-through;color:var(--ink3);}
 .todox{background:none;border:none;color:var(--ink3);cursor:pointer;font-size:16px;}
 .todoin{width:100%;margin-top:8px;}
+.todobox.over{outline:2px dashed #0C66E4;background:#EEF4FF;}
 .metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;}
 .metric{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:12px 14px;text-align:left;}
 .metric.cl:hover{box-shadow:var(--sh2);transform:translateY(-1px);}
@@ -1416,12 +1417,12 @@ function Board() {
   const saveTabConfig=(patch)=>commit((d)=>({...d,...patch,tabConfigUpdatedAt:Date.now(),updatedAt:Date.now()}),[]);
   const saveTabFolders=(folders)=>saveTabConfig({tabFolders:folders});
   const [q, setQ] = useState("");
-  const [fCh, setFCh] = useState("전체");
+  const [fCh] = useState("전체");
   const [fOwner, setFOwner] = useState("전체");
-  const [fTag, setFTag] = useState("전체");
-  const [onlyMine, setOnlyMine] = useState(false);
-  const [onlyLate, setOnlyLate] = useState(false);
-  const [sortBy, setSortBy] = useState("pri");
+  const [fTag] = useState("전체");
+  const [onlyMine] = useState(false);
+  const [onlyLate] = useState(false);
+  const [sortBy] = useState("pri");
   const [draft, setDraft] = useState(null);
   const [dragId, setDragId] = useState(null);
   const [overCol, setOverCol] = useState(null);
@@ -1537,8 +1538,8 @@ function Board() {
   const [grpBy, setGrpBy] = useState("status");
   const [collapsed, setCollapsed] = useState({});
   const curBoard = "김현민"; // 공용 보드는 제거됨 (공용 업무 데이터는 그대로 보존, 화면에서만 숨김)
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFrom] = useState("");
+  const [dateTo] = useState("");
   const [issueDetail, setIssueDetail] = useState(null);
   const [ckDraft, setCkDraft] = useState(null);
   const [ckExpand, setCkExpand] = useState({});
@@ -1670,7 +1671,6 @@ function Board() {
   const live=useMemo(()=>data.tasks.filter((t)=>!t.deleted&&!t.archived&&(t.boardId||"공용")===curBoard),[data.tasks,curBoard]);
   const archived=useMemo(()=>data.tasks.filter((t)=>!t.deleted&&t.archived&&(t.boardId||"공용")===curBoard),[data.tasks,curBoard]);
   const owners=useMemo(()=>[...new Set(data.tasks.filter((t)=>!t.deleted).map((t)=>t.owner).filter(Boolean))].sort(),[data.tasks]);
-  const allTags=useMemo(()=>[...new Set(data.tasks.filter((t)=>!t.deleted).flatMap((t)=>t.tags||[]))].sort(),[data.tasks]);
 
   const topChannels=useMemo(()=>data.channels.filter((c)=>!c.parent),[data.channels]);
   const subsOf=useCallback((pid)=>data.channels.filter((c)=>c.parent===pid),[data.channels]);
@@ -2653,6 +2653,7 @@ function Board() {
   };
 
   /* ── 재고관리 ── */
+  const [todoOver, setTodoOver] = useState(false);
   const [ckSel, setCkSel] = useState("checklist");
   const [stockTab, setStockTab] = useState("naver");
   const [stockSafeEdit, setStockSafeEdit] = useState({});
@@ -2817,7 +2818,7 @@ function Board() {
 
   /* 오늘 할 일 (내 것, 오늘 + 지난 미완료 이월) */
   const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&(x.owner||me)===me&&(x.date===t||(!x.done&&x.date<t))).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));},[data.todos,me]);
-  const addTodo=(text)=>{const v=(text||"").trim();if(!v)return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
+  const addTodo=(text,taskId)=>{const v=(text||"").trim();if(!v)return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,taskId:taskId||"",date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
   const patchTodo=(id,p)=>{const now=Date.now();commit((d)=>({...d,todos:(d.todos||[]).map((x)=>x.id===id?{...x,...p,updatedAt:now}:x),updatedAt:now}),[]);};
 
   /* ── 알림 (공용 보드 전용, 탭 열려있을 때만) ── */
@@ -3093,7 +3094,7 @@ function Board() {
         </div>)}
 
       {view==="board"&&(<>
-        <div className="todobox">
+        <div className={"todobox"+(todoOver?" over":"")} onDragOver={(e)=>{if(dragId){e.preventDefault();setTodoOver(true);}}} onDragLeave={()=>setTodoOver(false)} onDrop={(e)=>{e.preventDefault();setTodoOver(false);const t=data.tasks.find((x)=>x.id===dragId);if(t)addTodo(t.title,t.id);setDragId(null);}}>
           <div className="todohd">📝 오늘 할 일 <em>{todayTodos.filter((x)=>!x.done).length}/{todayTodos.length}</em></div>
           {todayTodos.map((x)=>(
             <div key={x.id} className={"todorow"+(x.done?" done":"")}>
@@ -3102,53 +3103,8 @@ function Board() {
               {canEdit&&<button className="todox" onClick={()=>patchTodo(x.id,{deleted:true})}>×</button>}
             </div>
           ))}
-          {todayTodos.length===0&&<span className="hint">오늘 할 일을 적어보세요</span>}
+          {todayTodos.length===0&&<span className="hint">{dragId?"여기로 놓아 오늘 할 일에 추가":"아래 업무 카드를 끌어다 놓거나 직접 입력하세요"}</span>}
           {canEdit&&<input className="inp todoin" placeholder="오늘 할 일 입력 후 Enter" onKeyDown={(e)=>{if(e.nativeEvent.isComposing||e.key!=="Enter")return;addTodo(e.target.value);e.target.value="";}} />}
-        </div>
-        <div className="tools">
-          <input className="inp" placeholder="검색" value={q} onChange={(e)=>setQ(e.target.value)} style={{width:120}} />
-          <select className="sel" value={fOwner} onChange={(e)=>setFOwner(e.target.value)}><option value="전체">담당자 전체</option>{owners.map((o)=><option key={o} value={o}>{o}</option>)}</select>
-          <select className="sel" value={sortBy} onChange={(e)=>setSortBy(e.target.value)}><option value="due">마감일순</option><option value="pri">우선순위순</option><option value="upd">최근수정순</option></select>
-          <span className="datefilt">
-            <input type="date" className="sel" value={dateFrom} onChange={(e)=>setDateFrom(e.target.value)} title="시작 날짜" />
-            <span style={{color:"var(--ink3)"}}>~</span>
-            <input type="date" className="sel" value={dateTo} onChange={(e)=>setDateTo(e.target.value)} title="종료 날짜" />
-            {(dateFrom||dateTo)&&<button className="chip" onClick={()=>{setDateFrom("");setDateTo("");}}>날짜 해제</button>}
-          </span>
-          <button className={"chip tog"+(onlyMine?" sel":"")} onClick={()=>setOnlyMine((v)=>!v)}>내 업무</button>
-          <button className={"chip tog"+(onlyLate?" sel":"")} onClick={()=>setOnlyLate((v)=>!v)}>지연만</button>
-          {allTags.length>0&&<select className="sel" value={fTag} onChange={(e)=>setFTag(e.target.value)}><option value="전체">태그 전체</option>{allTags.map((g)=><option key={g} value={g}>{g}</option>)}</select>}
-          <span className="mdsep" />
-          {(()=>{
-            const pid=parentOf(fCh);
-            if(pid){
-              const par=data.channels.find((c)=>c.id===pid);
-              return <>
-                <button className="chip back" onClick={()=>setFCh("전체")}>← 전체</button>
-                <button className={"chip"+(fCh===pid?" sel":"")} onClick={()=>setFCh(pid)}><b style={{background:par?.color||"#888"}} />{pid} 전체</button>
-                {subsOf(pid).map((k)=><button key={k.id} className={"chip"+(fCh===k.id?" sel":"")} onClick={()=>setFCh(k.id)}><b style={{background:k.color}} />{k.id}</button>)}
-              </>;
-            }
-            const kids=fCh!=="전체"?subsOf(fCh):[];
-            if(kids.length){
-              const par=data.channels.find((c)=>c.id===fCh);
-              return <>
-                <button className="chip back" onClick={()=>setFCh("전체")}>← 전체</button>
-                <button className="chip sel"><b style={{background:par?.color||"#888"}} />{fCh} 전체</button>
-                {kids.map((k)=><button key={k.id} className="chip" onClick={()=>setFCh(k.id)}><b style={{background:k.color}} />{k.id}</button>)}
-              </>;
-            }
-            return <>
-              <button className={"chip"+(fCh==="전체"?" sel":"")} onClick={()=>setFCh("전체")}>전체</button>
-              {topChannels.map((c)=>{
-                const has=subsOf(c.id).length;
-                return <button key={c.id} className={"chip"+(fCh===c.id?" sel":"")} onClick={()=>setFCh(c.id)}>
-                  <b style={{background:c.color}} />{c.id}{has>0&&<span style={{fontSize:10,opacity:.65}}>▸{has}</span>}
-                </button>;
-              })}
-            </>;
-          })()}
-          <span className="spacer" />{canEdit&&<button className="btn" onClick={()=>openNew()}>업무 추가</button>}
         </div>
       </>)}
 
