@@ -501,7 +501,7 @@ const noteKeyDown = (e, val, set) => {
 const dayDiff = (d) => !d ? null : Math.round((new Date(d+"T00:00:00") - new Date(todayStr()+"T00:00:00")) / 86400000);
 const fmtTs = (ts) => { const d=new Date(ts),p=(n)=>String(n).padStart(2,"0"); return `${String(d.getFullYear()).slice(2)}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const nextDue = (due, repeat) => { const b=due?new Date(due+"T00:00:00"):new Date(); if(repeat==="daily")b.setDate(b.getDate()+1); else if(repeat==="weekly")b.setDate(b.getDate()+7); else if(repeat==="biweekly")b.setDate(b.getDate()+14); else if(repeat==="monthly")b.setMonth(b.getMonth()+1); else return due; return b.toISOString().slice(0,10); };
-const emptyData = () => ({ promos:[],promoProducts:[],promoDefaults:null,tasks:[],routines:[],checkitems:[],members:[],channels:DEFAULT_CHANNELS,channelsUpdatedAt:0,types:TYPES,typesUpdatedAt:0,monthlies:[],routineCats:["오전","오후"],routineCatsUpdatedAt:0,rItems:[],colLabels:{},colLabelsUpdatedAt:0,memoItems:[],reportItems:[],notifications:[],mindmaps:[],refs:[],refCats:["디자인","마케팅","경쟁사","콘텐츠"],stockData:{naver:[],coupang:[]},stockOrderTs:{naver:0,coupang:0},stockSafe:{},reorderRequests:[],inboundPlans:[],tabOrder:[],hiddenTabs:[],tabFolders:[],tabConfigUpdatedAt:0,edProducts:{보틀:[],대용량:[],파우치:[]},edMasterImages:{보틀:[],대용량:[],파우치:[]},edSavedSummaries:[],edUpdatedAt:0,log:[],updatedAt:0 });
+const emptyData = () => ({ promos:[],promoProducts:[],promoDefaults:null,todos:[],tasks:[],routines:[],checkitems:[],members:[],channels:DEFAULT_CHANNELS,channelsUpdatedAt:0,types:TYPES,typesUpdatedAt:0,monthlies:[],routineCats:["오전","오후"],routineCatsUpdatedAt:0,rItems:[],colLabels:{},colLabelsUpdatedAt:0,memoItems:[],reportItems:[],notifications:[],mindmaps:[],refs:[],refCats:["디자인","마케팅","경쟁사","콘텐츠"],stockData:{naver:[],coupang:[]},stockOrderTs:{naver:0,coupang:0},stockSafe:{},reorderRequests:[],inboundPlans:[],tabOrder:[],hiddenTabs:[],tabFolders:[],tabConfigUpdatedAt:0,edProducts:{보틀:[],대용량:[],파우치:[]},edMasterImages:{보틀:[],대용량:[],파우치:[]},edSavedSummaries:[],edUpdatedAt:0,log:[],updatedAt:0 });
 // Firestore 문서 1MiB 한도 대응: 삭제된 항목은 내용을 비우고 id/deleted/시각만 남긴다.
 // (묘비는 유지 → 다른 기기의 오래된 사본이 병합 때 되살아나지 않음. 원본 내용은 일일 백업에 남아 있음)
 // 행사 손익 자동 계산. ov[k]에 값이 있으면 그 값을 우선(직접 수정), 없으면 자동값
@@ -641,7 +641,7 @@ const downloadJson=(obj,name)=>{
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
   }catch(e){}
 };
-const SLIM_KEYS = ["tasks","routines","checkitems","rItems","memoItems","monthlies","reportItems","mindmaps","refs","promos","promoProducts","inboundPlans","reorderRequests","cafe24_schedules","cafe24_schedules_kualo"];
+const SLIM_KEYS = ["tasks","routines","checkitems","rItems","memoItems","todos","monthlies","reportItems","mindmaps","refs","promos","promoProducts","inboundPlans","reorderRequests","cafe24_schedules","cafe24_schedules_kualo"];
 const TOMB_KEYS = ["id","deleted","updatedAt","createdAt"];
 const slimDeleted = (d) => {
   let n = d;
@@ -661,6 +661,7 @@ function mergeData(r,l) {
   const cm=new Map(); [...(r.checkitems||[]),...(l.checkitems||[])].forEach(t=>{const p=cm.get(t.id);if(!p||(t.updatedAt||0)>=(p.updatedAt||0))cm.set(t.id,t);});
   const mm2=new Map(); [...(r.monthlies||[]),...(l.monthlies||[])].forEach(t=>{const p=mm2.get(t.id);if(!p||(t.updatedAt||0)>=(p.updatedAt||0))mm2.set(t.id,t);});
   const ri=new Map(); [...(r.rItems||[]),...(l.rItems||[])].forEach(t=>{const p=ri.get(t.id);if(!p||(t.updatedAt||0)>=(p.updatedAt||0))ri.set(t.id,t);});
+  const td=new Map(); [...(r.todos||[]),...(l.todos||[])].forEach(t=>{const p=td.get(t.id);if(!p||(t.updatedAt||0)>=(p.updatedAt||0))td.set(t.id,t);});
   const mi=new Map(); [...(r.memoItems||[]),...(l.memoItems||[])].forEach(t=>{const p=mi.get(t.id);if(!p||(t.updatedAt||0)>=(p.updatedAt||0))mi.set(t.id,t);});
   const rpi=new Map(); [...(r.reportItems||[]),...(l.reportItems||[])].forEach(t=>{const p=rpi.get(t.id);if(!p||(t.updatedAt||0)>=(p.updatedAt||0))rpi.set(t.id,t);});
   const mmi=new Map(); [...(r.mindmaps||[]),...(l.mindmaps||[])].forEach(t=>{const p=mmi.get(t.id);if(!p||(t.updatedAt||0)>=(p.updatedAt||0))mmi.set(t.id,t);});
@@ -675,7 +676,7 @@ function mergeData(r,l) {
   const c24Map=new Map(); [...(r.cafe24_schedules||[]),...(l.cafe24_schedules||[])].forEach(t=>{const p=c24Map.get(t.id);if(!p||(t.updatedAt||t.createdAt||0)>=(p.updatedAt||p.createdAt||0))c24Map.set(t.id,t);});
   const notifMap=new Map(); [...(r.notifications||[]),...(l.notifications||[])].forEach(t=>{const p=notifMap.get(t.id);if(!p||(t.updatedAt||t.ts||0)>=(p.updatedAt||p.ts||0))notifMap.set(t.id,t);});
   const uc=(l.channelsUpdatedAt||0)>=(r.channelsUpdatedAt||0);
-  return { tasks:[...map.values()],routines:[...rm.values()],checkitems:[...cm.values()],monthlies:[...mm2.values()],rItems:[...ri.values()],memoItems:[...mi.values()],reportItems:[...rpi.values()],mindmaps:[...mmi.values()],members:[...mm.values()],channels:(uc?l.channels:r.channels)||DEFAULT_CHANNELS,channelsUpdatedAt:Math.max(l.channelsUpdatedAt||0,r.channelsUpdatedAt||0),types:((l.typesUpdatedAt||0)>=(r.typesUpdatedAt||0)?l.types:r.types)||TYPES,typesUpdatedAt:Math.max(l.typesUpdatedAt||0,r.typesUpdatedAt||0),
+  return { tasks:[...map.values()],routines:[...rm.values()],checkitems:[...cm.values()],monthlies:[...mm2.values()],rItems:[...ri.values()],memoItems:[...mi.values()],todos:[...td.values()],reportItems:[...rpi.values()],mindmaps:[...mmi.values()],members:[...mm.values()],channels:(uc?l.channels:r.channels)||DEFAULT_CHANNELS,channelsUpdatedAt:Math.max(l.channelsUpdatedAt||0,r.channelsUpdatedAt||0),types:((l.typesUpdatedAt||0)>=(r.typesUpdatedAt||0)?l.types:r.types)||TYPES,typesUpdatedAt:Math.max(l.typesUpdatedAt||0,r.typesUpdatedAt||0),
     routineCats:((l.routineCatsUpdatedAt||0)>=(r.routineCatsUpdatedAt||0)?l.routineCats:r.routineCats)||["오전","오후"],routineCatsUpdatedAt:Math.max(l.routineCatsUpdatedAt||0,r.routineCatsUpdatedAt||0),
     colLabels:((l.colLabelsUpdatedAt||0)>=(r.colLabelsUpdatedAt||0)?l.colLabels:r.colLabels)||{},colLabelsUpdatedAt:Math.max(l.colLabelsUpdatedAt||0,r.colLabelsUpdatedAt||0),
     log:[...lm.values()].sort((a,b)=>b.ts-a.ts).slice(0,LOG_CAP),
@@ -778,6 +779,13 @@ const CSS = `
 .page{background:#F7F8F9;border-radius:0 12px 12px 12px;margin:0 16px;padding:18px;min-height:60vh;}
 
 /* ── 지표 ── */
+.todobox{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;margin-bottom:14px;}
+.todohd{font-weight:800;font-size:15px;margin-bottom:8px;} .todohd em{font-style:normal;color:var(--ink3);font-size:12px;margin-left:6px;font-weight:600;}
+.todorow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);}
+.todorow input{width:auto;} .todotx{flex:1;font-size:14px;} .todotx small{color:var(--ink3);font-size:11px;}
+.todorow.done .todotx{text-decoration:line-through;color:var(--ink3);}
+.todox{background:none;border:none;color:var(--ink3);cursor:pointer;font-size:16px;}
+.todoin{width:100%;margin-top:8px;}
 .metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;}
 .metric{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:12px 14px;text-align:left;}
 .metric.cl:hover{box-shadow:var(--sh2);transform:translateY(-1px);}
@@ -1686,7 +1694,6 @@ function Board() {
 
   const sortFn=useCallback((a,b)=>{ if(sortBy==="due"){if(!a.due&&!b.due)return 0;if(!a.due)return 1;if(!b.due)return -1;return a.due<b.due?-1:1;} if(sortBy==="pri"){const r=(t)=>PRIORITIES.find((p)=>p.id===t.priority)?.rank??2;const rd=r(a)-r(b);if(rd!==0)return rd;if(!a.due&&!b.due)return 0;if(!a.due)return 1;if(!b.due)return -1;return a.due<b.due?-1:1;} return(b.updatedAt||0)-(a.updatedAt||0); },[sortBy]);
   const visible=useMemo(()=>applyFilters(live).slice().sort(sortFn),[live,applyFilters,sortFn]);
-  const stats=useMemo(()=>{const o=live.filter((t)=>t.status!=="done");return{total:live.length,doing:live.filter((t)=>t.status==="doing").length,tomorrow:o.filter((t)=>dayDiff(t.due)===1).length,late:o.filter((t)=>{const d=dayDiff(t.due);return d!==null&&d<0;}).length,open:o.length};},[live]);
 
   const saveMe=async(name)=>{const n=name.trim();if(!n)return;setMe(n);setAskName(false);try{localStorage.setItem(ME_KEY,n);}catch(e){}if(!dataRef.current.members.find((m)=>m.name===n)){const role=dataRef.current.members.length===0?"admin":"member";commit((d)=>({...d,members:[...d.members,{name:n,role,updatedAt:Date.now()}]}),[{id:uid(),ts:Date.now(),who:n,taskId:null,taskTitle:"",action:"팀 합류",detail:ROLES.find((r)=>r.id===role).label}]);}};
 
@@ -2808,6 +2815,11 @@ function Board() {
   const exportJson=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(dataRef.current,null,2)],{type:"application/json"}));a.download=`work-board-${todayStr()}.json`;a.click();};
   const importJson=async(file)=>{try{const p=JSON.parse(await file.text());if(!Array.isArray(p.tasks))throw new Error();commit((d)=>mergeData(d,{...emptyData(),...p}),[mkLog("백업 가져오기",null,`${p.tasks.length}건`)]);} catch(e){alert("읽을 수 없는 파일입니다.");}};
 
+  /* 오늘 할 일 (내 것, 오늘 + 지난 미완료 이월) */
+  const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&(x.owner||me)===me&&(x.date===t||(!x.done&&x.date<t))).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));},[data.todos,me]);
+  const addTodo=(text)=>{const v=(text||"").trim();if(!v)return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
+  const patchTodo=(id,p)=>{const now=Date.now();commit((d)=>({...d,todos:(d.todos||[]).map((x)=>x.id===id?{...x,...p,updatedAt:now}:x),updatedAt:now}),[]);};
+
   /* ── 알림 (공용 보드 전용, 탭 열려있을 때만) ── */
   const notify=useCallback((title,body)=>{
     if(!notifOn||typeof Notification==="undefined")return;
@@ -3081,12 +3093,17 @@ function Board() {
         </div>)}
 
       {view==="board"&&(<>
-        <div className="metrics">
-          <button className="metric cl" onClick={()=>{setOnlyLate(false);}}><span className="k">전체</span><span className="v">{stats.total}</span></button>
-          <div className="metric"><span className="k">진행중</span><span className="v">{stats.doing}</span></div>
-          <div className="metric"><span className="k">마감 하루 전</span><span className={"v"+(stats.tomorrow?" wa":"")}>{stats.tomorrow}</span></div>
-          <button className="metric cl" onClick={()=>{setOnlyLate(true);}}><span className="k">지연</span><span className={"v"+(stats.late?" al":"")}>{stats.late}</span></button>
-          <div className="metric"><span className="k">미완료</span><span className="v">{stats.open}</span></div>
+        <div className="todobox">
+          <div className="todohd">📝 오늘 할 일 <em>{todayTodos.filter((x)=>!x.done).length}/{todayTodos.length}</em></div>
+          {todayTodos.map((x)=>(
+            <div key={x.id} className={"todorow"+(x.done?" done":"")}>
+              <input type="checkbox" checked={!!x.done} disabled={!canEdit} onChange={()=>patchTodo(x.id,{done:!x.done})} />
+              <span className="todotx">{x.text}{x.date<todayStr()&&<small> · {x.date.slice(5)} 이월</small>}</span>
+              {canEdit&&<button className="todox" onClick={()=>patchTodo(x.id,{deleted:true})}>×</button>}
+            </div>
+          ))}
+          {todayTodos.length===0&&<span className="hint">오늘 할 일을 적어보세요</span>}
+          {canEdit&&<input className="inp todoin" placeholder="오늘 할 일 입력 후 Enter" onKeyDown={(e)=>{if(e.nativeEvent.isComposing||e.key!=="Enter")return;addTodo(e.target.value);e.target.value="";}} />}
         </div>
         <div className="tools">
           <input className="inp" placeholder="검색" value={q} onChange={(e)=>setQ(e.target.value)} style={{width:120}} />
