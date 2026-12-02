@@ -785,6 +785,7 @@ const CSS = `
 .todorow.done .todotx{text-decoration:line-through;color:var(--ink3);}
 .todox{background:none;border:none;color:var(--ink3);cursor:pointer;font-size:16px;}
 .todoin{width:100%;margin-top:8px;}
+.tdbadge{background:#0C66E4;color:#fff;border-radius:4px;padding:1px 6px;font-size:10.5px;font-weight:800;margin-right:4px;}
 .todotog{float:right;font-size:12px;color:var(--ink3);font-weight:600;}
 .todoitem{border-bottom:1px solid var(--line);} .todoitem.dragging{opacity:.4;} .todoitem .todorow{border-bottom:none;cursor:grab;}
 .todorank{width:22px;height:22px;border-radius:50%;background:#0C66E4;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
@@ -2825,8 +2826,10 @@ function Board() {
   const importJson=async(file)=>{try{const p=JSON.parse(await file.text());if(!Array.isArray(p.tasks))throw new Error();commit((d)=>mergeData(d,{...emptyData(),...p}),[mkLog("백업 가져오기",null,`${p.tasks.length}건`)]);} catch(e){alert("읽을 수 없는 파일입니다.");}};
 
   /* 오늘 할 일 (내 것, 오늘 + 지난 미완료 이월) */
-  const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&(x.owner||me)===me&&(x.date===t||(!x.done&&x.date<t))).sort((a,b)=>((a.rank??1e12)-(b.rank??1e12))||((a.createdAt||0)-(b.createdAt||0)));},[data.todos,me]);
-  const addTodo=(text,taskId)=>{const v=(text||"").trim();if(!v)return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,taskId:taskId||"",rank:Math.max(0,...(d.todos||[]).map((x)=>x.rank||0))+1,date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
+  const todoDone=(x)=>{const t=x.taskId?data.tasks.find((k)=>k.id===x.taskId&&!k.deleted):null;return t?t.status==="done":!!x.done;};
+  const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&(x.owner||me)===me&&(x.date===t||(!todoDone(x)&&x.date<t))).sort((a,b)=>((a.rank??1e12)-(b.rank??1e12))||((a.createdAt||0)-(b.createdAt||0)));},[data.todos,data.tasks,me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayTaskIds=useMemo(()=>new Set(todayTodos.map((x)=>x.taskId).filter(Boolean)),[todayTodos]);
+  const addTodo=(text,taskId)=>{const v=(text||"").trim();if(!v)return;if(taskId&&todayTaskIds.has(taskId))return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,taskId:taskId||"",rank:Math.max(0,...(d.todos||[]).map((x)=>x.rank||0))+1,date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
   const reorderTodo=(fromId,toId)=>{
     if(!fromId||fromId===toId)return;
     const arr=todayTodos.slice();const fi=arr.findIndex((x)=>x.id===fromId),ti=arr.findIndex((x)=>x.id===toId);
@@ -2837,6 +2840,15 @@ function Board() {
   };
   const toggleTaskCk=(taskId,ckId)=>{const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((t)=>t.id===taskId?{...t,checklist:(t.checklist||[]).map((c)=>c.id===ckId?{...c,done:!c.done}:c),updatedAt:now,updatedBy:me}:t),updatedAt:now}),[]);};
   const todoToTask=(td,status)=>{const nid=uid();openNew(status);setDraft((d)=>({...d,id:nid,title:td.text}));patchTodo(td.id,{taskId:nid});};
+  const toggleTodo=(x)=>{
+    const tk=x.taskId?data.tasks.find((k)=>k.id===x.taskId&&!k.deleted):null;
+    if(!tk){patchTodo(x.id,{done:!x.done});return;}
+    const now=Date.now(),isDone=tk.status==="done";
+    commit((d)=>({...d,
+      todos:(d.todos||[]).map((y)=>y.id===x.id?{...y,prevStatus:isDone?y.prevStatus:tk.status,updatedAt:now}:y),
+      tasks:d.tasks.map((t)=>t.id===tk.id?{...t,status:isDone?(x.prevStatus&&x.prevStatus!=="done"?x.prevStatus:"todo"):"done",doneAt:isDone?null:now,updatedAt:now,updatedBy:me}:t),
+      updatedAt:now}),[mkLog(isDone?"상태 변경":"업무 완료",tk,"오늘 할 일에서 "+(isDone?"되돌림":"체크"))]);
+  };
   const patchTodo=(id,p)=>{const now=Date.now();commit((d)=>({...d,todos:(d.todos||[]).map((x)=>x.id===id?{...x,...p,updatedAt:now}:x),updatedAt:now}),[]);};
 
   /* ── 알림 (공용 보드 전용, 탭 열려있을 때만) ── */
@@ -2947,7 +2959,7 @@ function Board() {
     return(
       <div key={t.id} className={"card"+(late?" late":"")+(t.status==="done"?" done":"")+(dragId===t.id?" drag":"")+(t.priority==="urgent"?" urgent":t.priority==="high"?" high":t.priority==="low"?" low":"")} style={{"--ch":chColor(t.channel)}}
         draggable={canEdit} onDragStart={(e)=>{setDragId(t.id);e.dataTransfer.effectAllowed="move";}} onDragEnd={()=>{setDragId(null);setOverCol(null);}} onClick={()=>openTask(t)}>
-        <div className="cmeta"><span className="ch">{t.channel}</span><span>·</span><span>{t.type}</span>{t.repeat&&t.repeat!=="none"&&<><span>·</span><span>↻{REPEATS.find((r)=>r.id===t.repeat)?.label}</span></>}</div>
+        <div className="cmeta">{todayTaskIds.has(t.id)&&<span className="tdbadge">오늘</span>}<span className="ch">{t.channel}</span><span>·</span><span>{t.type}</span>{t.repeat&&t.repeat!=="none"&&<><span>·</span><span>↻{REPEATS.find((r)=>r.id===t.repeat)?.label}</span></>}</div>
         <p className="ctitle">{t.title}</p>
         {!!(t.tags||[]).length&&<div className="ctags">{t.tags.map((g)=><span key={g} className="tag">{g}</span>)}</div>}
         {(t.progress>0||ck.length>0)&&(()=>{
@@ -3113,7 +3125,7 @@ function Board() {
 
       {view==="board"&&(<>
         <div className={"todobox"+(todoOver?" over":"")} onDragOver={(e)=>{if(dragId&&!todoDrag){e.preventDefault();setTodoOver(true);}}} onDragLeave={()=>setTodoOver(false)} onDrop={(e)=>{e.preventDefault();setTodoOver(false);if(todoDrag){setTodoDrag(null);setDragId(null);return;}const t=data.tasks.find((x)=>x.id===dragId);if(t)addTodo(t.title,t.id);setDragId(null);}}>
-          <div className="todohd" style={{cursor:"pointer"}} onClick={()=>setTodoOpen((v)=>!v)}>📝 오늘 할 일 <em>{todayTodos.filter((x)=>!x.done).length}/{todayTodos.length}</em><span className="todotog">{todoOpen?"숨기기 ▲":"펼치기 ▼"}</span></div>
+          <div className="todohd" style={{cursor:"pointer"}} onClick={()=>setTodoOpen((v)=>!v)}>📝 오늘 할 일 <em>{todayTodos.filter((x)=>!todoDone(x)).length}/{todayTodos.length}</em><span className="todotog">{todoOpen?"숨기기 ▲":"펼치기 ▼"}</span></div>
           {todoOpen&&<>
           {todayTodos.map((x,idx)=>{
             const tk=x.taskId?data.tasks.find((t)=>t.id===x.taskId&&!t.deleted):null;
@@ -3125,9 +3137,9 @@ function Board() {
               onDragEnd={()=>{setTodoDrag(null);setDragId(null);setOverCol(null);}}
               onDragOver={(e)=>{if(todoDrag)e.preventDefault();}}
               onDrop={(e)=>{if(!todoDrag)return;e.preventDefault();e.stopPropagation();reorderTodo(todoDrag,x.id);setTodoDrag(null);setDragId(null);}}>
-              <div className={"todorow"+(x.done?" done":"")}>
+              <div className={"todorow"+(todoDone(x)?" done":"")}>
                 <span className="todorank">{idx+1}</span>
-                <input type="checkbox" checked={!!x.done} disabled={!canEdit} onChange={()=>patchTodo(x.id,{done:!x.done})} />
+                <input type="checkbox" checked={todoDone(x)} disabled={!canEdit} onChange={()=>toggleTodo(x)} />
                 <span className="todotx" style={{cursor:tk?"pointer":"default"}} onClick={()=>tk&&openTask(tk)}>{tk?tk.title:x.text}{pr&&<small className="todopr"> · {pr.label}</small>}{x.date<todayStr()&&<small> · {x.date.slice(5)} 이월</small>}</span>
                 {ck.length>0&&<button className="todoexp" onClick={()=>setTodoExp({...todoExp,[x.id]:!open})}>체크 {ckd}/{ck.length} {open?"▲":"▼"}</button>}
                 {canEdit&&<button className="todox" onClick={()=>patchTodo(x.id,{deleted:true})}>×</button>}
