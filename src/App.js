@@ -2827,7 +2827,7 @@ function Board() {
 
   /* 오늘 할 일 (내 것, 오늘 + 지난 미완료 이월) */
   const todoDone=(x)=>{const t=x.taskId?data.tasks.find((k)=>k.id===x.taskId&&!k.deleted):null;return t?(t.status==="done"||!!t.archived):!!x.done;};
-  const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&(x.owner||me)===me&&(x.date===t||(!todoDone(x)&&x.date<t))).sort((a,b)=>((a.rank??1e12)-(b.rank??1e12))||((a.createdAt||0)-(b.createdAt||0)));},[data.todos,data.tasks,me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayTodos=useMemo(()=>{const t=todayStr();return (data.todos||[]).filter((x)=>!x.deleted&&!(x.taskId&&data.tasks.some((k)=>k.id===x.taskId&&k.archived))&&(x.owner||me)===me&&(x.date===t||(!todoDone(x)&&x.date<t))).sort((a,b)=>((a.rank??1e12)-(b.rank??1e12))||((a.createdAt||0)-(b.createdAt||0)));},[data.todos,data.tasks,me]); // eslint-disable-line react-hooks/exhaustive-deps
   const todayTaskIds=useMemo(()=>new Set(todayTodos.map((x)=>x.taskId).filter(Boolean)),[todayTodos]);
   const addTodo=(text,taskId)=>{const v=(text||"").trim();if(!v)return;if(taskId&&todayTaskIds.has(taskId))return;const now=Date.now();commit((d)=>({...d,todos:[...(d.todos||[]),{id:uid(),text:v,taskId:taskId||"",rank:Math.max(0,...(d.todos||[]).map((x)=>x.rank||0))+1,date:todayStr(),done:false,owner:me||"",createdAt:now,updatedAt:now}],updatedAt:now}),[]);};
   const reorderTodo=(fromId,toId)=>{
