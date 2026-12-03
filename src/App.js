@@ -832,7 +832,7 @@ const CSS = `
 .btn.warn{background:var(--danger);}
 
 /* ── 보드 ── */
-.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start;}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start;}
 .colwrap{background:var(--col);border-radius:12px;padding:10px;}
 .colhead{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 10px;}
 .colhead span{font-size:14.5px;font-weight:700;letter-spacing:-.01em;}
@@ -1162,7 +1162,7 @@ const CSS = `
 .chsub .mrow{border-top:none;padding:6px 0;}
 .subhint{font-size:12px;color:var(--ink3);font-weight:600;}
 
-@media(max-width:1100px){.board{grid-template-columns:repeat(3,minmax(0,1fr));}.metrics{grid-template-columns:repeat(3,1fr);}.rwrap{grid-template-columns:1fr;}.rside{position:static;}}
+@media(max-width:1100px){.board{grid-template-columns:repeat(2,minmax(0,1fr));}.metrics{grid-template-columns:repeat(3,1fr);}.rwrap{grid-template-columns:1fr;}.rside{position:static;}}
 @media(max-width:680px){.board{grid-template-columns:1fr;}.metrics{grid-template-columns:repeat(2,1fr);}.r3{grid-template-columns:1fr;}.page{margin:0 8px;padding:12px;}}
 /* ══ Monday 스타일 테이블 ══ */
 .mdtoolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:8px;border-bottom:1px solid var(--line);}
