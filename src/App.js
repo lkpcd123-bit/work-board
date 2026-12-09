@@ -507,7 +507,7 @@ const noteKeyDown = (e, val, set) => {
 const dayDiff = (d) => !d ? null : Math.round((new Date(d+"T00:00:00") - new Date(todayStr()+"T00:00:00")) / 86400000);
 const fmtTs = (ts) => { const d=new Date(ts),p=(n)=>String(n).padStart(2,"0"); return `${String(d.getFullYear()).slice(2)}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const nextDue = (due, repeat) => { const b=due?new Date(due+"T00:00:00"):new Date(); if(repeat==="daily")b.setDate(b.getDate()+1); else if(repeat==="weekly")b.setDate(b.getDate()+7); else if(repeat==="biweekly")b.setDate(b.getDate()+14); else if(repeat==="monthly")b.setMonth(b.getMonth()+1); else return due; return b.toISOString().slice(0,10); };
-const emptyData = () => ({ promos:[],promoProducts:[],promoDefaults:null,todos:[],tasks:[],routines:[],checkitems:[],members:[],channels:DEFAULT_CHANNELS,channelsUpdatedAt:0,types:TYPES,typesUpdatedAt:0,monthlies:[],routineCats:["오전","오후"],routineCatsUpdatedAt:0,rItems:[],colLabels:{},colLabelsUpdatedAt:0,memoItems:[],reportItems:[],notifications:[],mindmaps:[],refs:[],refCats:["디자인","마케팅","경쟁사","콘텐츠"],stockData:{naver:[],coupang:[]},stockOrderTs:{naver:0,coupang:0},stockSafe:{},reorderRequests:[],inboundPlans:[],tabOrder:[],hiddenTabs:[],tabFolders:[],tabConfigUpdatedAt:0,edProducts:{보틀:[],대용량:[],파우치:[]},edMasterImages:{보틀:[],대용량:[],파우치:[]},edSavedSummaries:[],edUpdatedAt:0,log:[],updatedAt:0 });
+const emptyData = () => ({ promos:[],promoProducts:[],promoDefaults:null,todos:[],tasks:[],routines:[],checkitems:[],members:[],channels:DEFAULT_CHANNELS,channelsUpdatedAt:0,types:TYPES,typesUpdatedAt:0,monthlies:[],routineCats:["오전","오후"],routineCatsUpdatedAt:0,rItems:[],colLabels:{},colLabelsUpdatedAt:0,boardTabs:null,boardTabsUpdatedAt:0,memoItems:[],reportItems:[],notifications:[],mindmaps:[],refs:[],refCats:["디자인","마케팅","경쟁사","콘텐츠"],stockData:{naver:[],coupang:[]},stockOrderTs:{naver:0,coupang:0},stockSafe:{},reorderRequests:[],inboundPlans:[],tabOrder:[],hiddenTabs:[],tabFolders:[],tabConfigUpdatedAt:0,edProducts:{보틀:[],대용량:[],파우치:[]},edMasterImages:{보틀:[],대용량:[],파우치:[]},edSavedSummaries:[],edUpdatedAt:0,log:[],updatedAt:0 });
 // Firestore 문서 1MiB 한도 대응: 삭제된 항목은 내용을 비우고 id/deleted/시각만 남긴다.
 // (묘비는 유지 → 다른 기기의 오래된 사본이 병합 때 되살아나지 않음. 원본 내용은 일일 백업에 남아 있음)
 // 행사 손익 자동 계산. ov[k]에 값이 있으면 그 값을 우선(직접 수정), 없으면 자동값
@@ -684,6 +684,7 @@ function mergeData(r,l) {
   const uc=(l.channelsUpdatedAt||0)>=(r.channelsUpdatedAt||0);
   return { tasks:[...map.values()],routines:[...rm.values()],checkitems:[...cm.values()],monthlies:[...mm2.values()],rItems:[...ri.values()],memoItems:[...mi.values()],todos:[...td.values()],reportItems:[...rpi.values()],mindmaps:[...mmi.values()],members:[...mm.values()],channels:(uc?l.channels:r.channels)||DEFAULT_CHANNELS,channelsUpdatedAt:Math.max(l.channelsUpdatedAt||0,r.channelsUpdatedAt||0),types:((l.typesUpdatedAt||0)>=(r.typesUpdatedAt||0)?l.types:r.types)||TYPES,typesUpdatedAt:Math.max(l.typesUpdatedAt||0,r.typesUpdatedAt||0),
     routineCats:((l.routineCatsUpdatedAt||0)>=(r.routineCatsUpdatedAt||0)?l.routineCats:r.routineCats)||["오전","오후"],routineCatsUpdatedAt:Math.max(l.routineCatsUpdatedAt||0,r.routineCatsUpdatedAt||0),
+    boardTabs:((l.boardTabsUpdatedAt||0)>=(r.boardTabsUpdatedAt||0)?l.boardTabs:r.boardTabs)||null,boardTabsUpdatedAt:Math.max(l.boardTabsUpdatedAt||0,r.boardTabsUpdatedAt||0),
     colLabels:((l.colLabelsUpdatedAt||0)>=(r.colLabelsUpdatedAt||0)?l.colLabels:r.colLabels)||{},colLabelsUpdatedAt:Math.max(l.colLabelsUpdatedAt||0,r.colLabelsUpdatedAt||0),
     log:[...lm.values()].sort((a,b)=>b.ts-a.ts).slice(0,LOG_CAP),
     tabOrder:((l.tabConfigUpdatedAt||0)>=(r.tabConfigUpdatedAt||0))?l.tabOrder||[]:r.tabOrder||[],
@@ -867,6 +868,9 @@ const CSS = `
 .card.urgent{border:2px solid #CA3521;box-shadow:0 0 0 2px rgba(202,53,33,.18),var(--sh);}
 .card.high{border-left:3px solid #CA3521;}
 .card.low{opacity:.85;}
+.card.today{border:2px solid #F5A623;box-shadow:0 0 0 3px rgba(245,166,35,.25),var(--sh);}
+.card.late{border:3px solid #CA3521;box-shadow:0 0 0 4px rgba(202,53,33,.3),var(--sh);background:#FFF5F3;}
+.wb .ckpill.over{outline:2px dashed #0C66E4;background:#EEF4FF;}
 .icons{display:inline-flex;gap:8px;color:var(--ink3);font-size:11.5px;font-weight:600;}
 .empty{border:2px dashed var(--line2);border-radius:8px;padding:16px 10px;text-align:center;font-size:13px;color:var(--ink3);font-weight:500;}
 .addbtn{width:100%;background:transparent;color:var(--ink2);padding:8px;font-size:13.5px;font-weight:600;border-radius:6px;text-align:left;}
@@ -1711,6 +1715,11 @@ function Board() {
 
   const sortFn=useCallback((a,b)=>{ if(sortBy==="due"){if(!a.due&&!b.due)return 0;if(!a.due)return 1;if(!b.due)return -1;return a.due<b.due?-1:1;} if(sortBy==="pri"){const r=(t)=>PRIORITIES.find((p)=>p.id===t.priority)?.rank??2;const rd=r(a)-r(b);if(rd!==0)return rd;if(!a.due&&!b.due)return 0;if(!a.due)return 1;if(!b.due)return -1;return a.due<b.due?-1:1;} return(b.updatedAt||0)-(a.updatedAt||0); },[sortBy]);
   const [bScope, setBScope] = useState("in");
+  const [tabEdit, setTabEdit] = useState(false);
+  const [tabOver, setTabOver] = useState(null);
+  const bTabs=useMemo(()=>{const bt=data.boardTabs||{};const names={in:"사내 업무",ext:"외부채널",...(bt.names||{})};const ord=(bt.order&&bt.order.length===2)?bt.order:["in","ext"];return ord.map((id)=>({id,label:names[id]}));},[data.boardTabs]);
+  const saveBTabs=(names,order)=>{const now=Date.now();commit((d)=>({...d,boardTabs:{names,order},boardTabsUpdatedAt:now}),[]);};
+  const moveToScope=(taskId,scope)=>{const t=data.tasks.find((x)=>x.id===taskId);if(!t||!canEdit)return;const inside=(t.channel||"공통")==="공통";if((scope==="in")===inside)return;const ch=scope==="in"?"공통":(data.channels.find((c)=>c.id!=="공통")?.id||"공통");const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((x)=>x.id===taskId?{...x,channel:ch,updatedAt:now,updatedBy:me}:x),updatedAt:now}),[mkLog("탭 이동",t,ch)]);};
   const isInternal=(t)=>(t.channel||"공통")==="공통";
   const scopeCnt={in:live.filter(isInternal).length,ext:live.filter((t)=>!isInternal(t)).length};
   const visible=useMemo(()=>applyFilters(live).filter((t)=>(bScope==="in")===((t.channel||"공통")==="공통")).slice().sort(sortFn),[live,applyFilters,sortFn,bScope]);
@@ -2990,10 +2999,10 @@ function Board() {
   useEffect(()=>{const h=(e)=>{if(e.key==="Escape"){setDraft(null);setConfirmBox(null);}};window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h);},[]);
 
   const renderCard=(t)=>{
-    const d=dayDiff(t.due),late=d!==null&&d<0&&t.status!=="done",soon=d!==null&&d>=0&&d<=2&&t.status!=="done";
+    const d=dayDiff(t.due),late=d!==null&&d<0&&t.status!=="done",today=d===0&&t.status!=="done",soon=d!==null&&d>=0&&d<=2&&t.status!=="done";
     const ck=t.checklist||[],ckDone=ck.filter((c)=>c.done).length;
     return(
-      <div key={t.id} className={"card"+(late?" late":"")+(t.status==="done"?" done":"")+(dragId===t.id?" drag":"")+(t.priority==="urgent"?" urgent":t.priority==="high"?" high":t.priority==="low"?" low":"")} style={{"--ch":chColor(t.channel)}}
+      <div key={t.id} className={"card"+(late?" late":"")+(today?" today":"")+(t.status==="done"?" done":"")+(dragId===t.id?" drag":"")+(t.priority==="urgent"?" urgent":t.priority==="high"?" high":t.priority==="low"?" low":"")} style={{"--ch":chColor(t.channel)}}
         draggable={canEdit} onDragStart={(e)=>{setDragId(t.id);e.dataTransfer.effectAllowed="move";}} onDragEnd={()=>{setDragId(null);setOverCol(null);}} onClick={()=>openTask(t)}>
         <div className="cmeta">{todayTaskIds.has(t.id)&&<span className="tdbadge">오늘</span>}<span className="ch">{t.channel}</span><span>·</span><span>{t.type}</span>{t.repeat&&t.repeat!=="none"&&<><span>·</span><span>↻{REPEATS.find((r)=>r.id===t.repeat)?.label}</span></>}</div>
         <p className="ctitle">{t.title}</p>
@@ -3194,9 +3203,18 @@ function Board() {
 
       {view==="board"&&(<>
         <div className="ckpills">
-          {[{id:"in",label:"사내 업무"},{id:"ext",label:"외부채널"}].map((t)=>(
-            <button key={t.id} className={"ckpill"+(bScope===t.id?" on":"")} onClick={()=>setBScope(t.id)}>{t.label}<em>{scopeCnt[t.id]}</em></button>
+          {bTabs.map((t,i)=>tabEdit?(
+            <span key={t.id} className="ckpill on" style={{display:"inline-flex",alignItems:"center",gap:4,padding:"4px 8px"}}>
+              <button className="btn ghost" disabled={i===0} onClick={()=>saveBTabs({...(data.boardTabs?.names||{})},[bTabs[1].id,bTabs[0].id])}>◀</button>
+              <input defaultValue={t.label} style={{width:110,padding:"4px 6px"}} onBlur={(e)=>{const v=e.target.value.trim();if(v&&v!==t.label)saveBTabs({...(data.boardTabs?.names||{}),[t.id]:v},bTabs.map((x)=>x.id));}} onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} />
+              <button className="btn ghost" disabled={i===bTabs.length-1} onClick={()=>saveBTabs({...(data.boardTabs?.names||{})},[bTabs[1].id,bTabs[0].id])}>▶</button>
+            </span>
+          ):(
+            <button key={t.id} className={"ckpill"+(bScope===t.id?" on":"")+(tabOver===t.id?" over":"")} onClick={()=>setBScope(t.id)}
+              onDragOver={(e)=>{if(dragId){e.preventDefault();setTabOver(t.id);}}} onDragLeave={()=>setTabOver(null)}
+              onDrop={(e)=>{e.preventDefault();setTabOver(null);if(dragId)moveToScope(dragId,t.id);setDragId(null);}}>{t.label}<em>{scopeCnt[t.id]}</em></button>
           ))}
+          {canEdit&&<button className="ckpill" onClick={()=>setTabEdit(!tabEdit)}>{tabEdit?"완료":"✎ 탭 편집"}</button>}
         </div>
         <div className="board">{cols.map((col)=>{const items=visible.filter((t)=>t.status===col.id);return(
           <div key={col.id} className="colwrap">
