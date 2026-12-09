@@ -6251,8 +6251,19 @@ function Board() {
             </div>
           </div>
           <div className="sect"><h4>히스토리</h4>
+            {canEdit&&<div className="addrow"><textarea className="hinput" placeholder="진행 상황·메모 입력 (Enter 전송, Shift+Enter 줄바꿈 / 이미지 Ctrl+V 붙여넣기 가능)" style={{minHeight:260,maxHeight:700}}
+              onPaste={async(e)=>{
+                const items=Array.from(e.clipboardData.items||[]);
+                const imgItem=items.find((i)=>i.type.startsWith("image/"));
+                if(!imgItem)return;
+                e.preventDefault();
+                const file=imgItem.getAsFile();
+                const b64=await resizeImage(file);
+                setDraft({...draft,history:[...(draft.history||[]),{id:uid(),author:me||"익명",text:"",image:b64,ts:Date.now()}]});
+              }}
+              onKeyDown={(e)=>{if(e.nativeEvent.isComposing||e.key!=="Enter"||e.shiftKey)return;e.preventDefault();const v=e.target.value.trim();if(!v)return;setDraft({...draft,history:[...(draft.history||[]),{id:uid(),author:me||"익명",text:v,ts:Date.now()}]});e.target.value="";}} /></div>}
             {(draft.history||[]).length===0&&<span className="hint">진행 기록이 없습니다</span>}
-            {(draft.history||[]).map((h)=>(
+            {[...(draft.history||[])].reverse().map((h)=>(
               <div key={h.id} className="cmt">
                 <div className="ch2"><b>{h.author}</b> · {fmtTs(h.ts)}{h.edited&&<span style={{fontSize:10,color:"var(--ink3)"}}> (수정됨)</span>}</div>
                 {h.image&&<img src={h.image} alt="" style={{maxWidth:"100%",maxHeight:240,borderRadius:8,cursor:"pointer",marginTop:6,border:"1px solid var(--line)"}} onClick={()=>setLightbox(h.image)} />}
@@ -6273,17 +6284,6 @@ function Board() {
                 </div>}
               </div>
             ))}
-            {canEdit&&<div className="addrow"><textarea className="hinput" placeholder="진행 상황·메모 입력 (Enter 전송, Shift+Enter 줄바꿈 / 이미지 Ctrl+V 붙여넣기 가능)" style={{minHeight:260,maxHeight:700}}
-              onPaste={async(e)=>{
-                const items=Array.from(e.clipboardData.items||[]);
-                const imgItem=items.find((i)=>i.type.startsWith("image/"));
-                if(!imgItem)return;
-                e.preventDefault();
-                const file=imgItem.getAsFile();
-                const b64=await resizeImage(file);
-                setDraft({...draft,history:[...(draft.history||[]),{id:uid(),author:me||"익명",text:"",image:b64,ts:Date.now()}]});
-              }}
-              onKeyDown={(e)=>{if(e.nativeEvent.isComposing||e.key!=="Enter"||e.shiftKey)return;e.preventDefault();const v=e.target.value.trim();if(!v)return;setDraft({...draft,history:[...(draft.history||[]),{id:uid(),author:me||"익명",text:v,ts:Date.now()}]});e.target.value="";}} /></div>}
           </div>
           <div className="sect"><h4>세부 단계{(draft.checklist||[]).length>0&&` (${draft.checklist.filter((c)=>c.done).length}/${draft.checklist.length})`}</h4>
             {(draft.checklist||[]).map((c)=>(
