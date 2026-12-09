@@ -6346,7 +6346,7 @@ function Board() {
           )}
           </div>
           <div className="modal-foot">
-            {!draft._new&&isAdmin&&<button className="del" onClick={()=>removeTask(draft)}>삭제</button>}
+            {!draft._new&&canEdit&&<button className="del" onClick={()=>{if(window.confirm(`"${draft.title}" 업무를 삭제할까요?`))removeTask(draft);}}>삭제</button>}
             {!draft._new&&canEdit&&<button className="btn ghost" onClick={()=>duplicateTask(draft)}>복사</button>}
             {!draft._new&&canEdit&&!draft.archived&&<button className="btn ghost" onClick={()=>{setArchivedFlag(draft,true);setDraft(null);}}>보관</button>}
             {!draft._new&&canEdit&&draft.owner&&draft.owner!==me&&<button className="btn ghost" style={{color:"#0C66E4",borderColor:"#0C66E4"}} onClick={()=>{sendManualNotif(draft,draft.owner);alert(`${draft.owner}님에게 알림을 보냈습니다.`);}}>📬 알림 전송</button>}
