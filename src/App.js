@@ -3009,7 +3009,7 @@ function Board() {
     return(
       <div key={t.id} className={"card"+(late?" late":"")+(today?" today":"")+(t.status==="done"?" done":"")+(dragId===t.id?" drag":"")+(t.priority==="urgent"?" urgent":t.priority==="high"?" high":t.priority==="low"?" low":"")} style={{"--ch":chColor(t.channel)}}
         draggable={canEdit} onDragStart={(e)=>{setDragId(t.id);e.dataTransfer.effectAllowed="move";}} onDragEnd={()=>{setDragId(null);setOverCol(null);}} onClick={()=>openTask(t)}>
-        <div className="cmeta">{todayTaskIds.has(t.id)&&<span className="tdbadge">오늘</span>}<span className="ch">{t.channel}</span><span>·</span><span>{t.type}</span>{t.repeat&&t.repeat!=="none"&&<><span>·</span><span>↻{REPEATS.find((r)=>r.id===t.repeat)?.label}</span></>}</div>
+        {(todayTaskIds.has(t.id)||(t.repeat&&t.repeat!=="none"))&&<div className="cmeta">{todayTaskIds.has(t.id)&&<span className="tdbadge">오늘</span>}{t.repeat&&t.repeat!=="none"&&<span>↻{REPEATS.find((r)=>r.id===t.repeat)?.label}</span>}</div>}
         {canEdit&&<button className={"pinbtn"+(t.pinned?" on":"")} title={t.pinned?"고정 해제":"고정"} onClick={(e)=>{e.stopPropagation();setPinned(t,!t.pinned);}}>📌</button>}
         <p className="ctitle">{t.title}</p>
         {!!(t.tags||[]).length&&<div className="ctags">{t.tags.map((g)=><span key={g} className="tag">{g}</span>)}</div>}
