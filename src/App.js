@@ -1710,7 +1710,10 @@ function Board() {
   },[q,fCh,fOwner,fTag,onlyMine,onlyLate,me,inChannel,dateFrom,dateTo]);
 
   const sortFn=useCallback((a,b)=>{ if(sortBy==="due"){if(!a.due&&!b.due)return 0;if(!a.due)return 1;if(!b.due)return -1;return a.due<b.due?-1:1;} if(sortBy==="pri"){const r=(t)=>PRIORITIES.find((p)=>p.id===t.priority)?.rank??2;const rd=r(a)-r(b);if(rd!==0)return rd;if(!a.due&&!b.due)return 0;if(!a.due)return 1;if(!b.due)return -1;return a.due<b.due?-1:1;} return(b.updatedAt||0)-(a.updatedAt||0); },[sortBy]);
-  const visible=useMemo(()=>applyFilters(live).slice().sort(sortFn),[live,applyFilters,sortFn]);
+  const [bScope, setBScope] = useState("in");
+  const isInternal=(t)=>(t.channel||"공통")==="공통";
+  const scopeCnt={in:live.filter(isInternal).length,ext:live.filter((t)=>!isInternal(t)).length};
+  const visible=useMemo(()=>applyFilters(live).filter((t)=>(bScope==="in")===((t.channel||"공통")==="공통")).slice().sort(sortFn),[live,applyFilters,sortFn,bScope]);
 
   const saveMe=async(name)=>{const n=name.trim();if(!n)return;setMe(n);setAskName(false);try{localStorage.setItem(ME_KEY,n);}catch(e){}if(!dataRef.current.members.find((m)=>m.name===n)){const role=dataRef.current.members.length===0?"admin":"member";commit((d)=>({...d,members:[...d.members,{name:n,role,updatedAt:Date.now()}]}),[{id:uid(),ts:Date.now(),who:n,taskId:null,taskTitle:"",action:"팀 합류",detail:ROLES.find((r)=>r.id===role).label}]);}};
 
@@ -1748,7 +1751,7 @@ function Board() {
     commit((d)=>({...d,members:d.members.map((m)=>m.name===me?{...m,pw:next,updatedAt:Date.now()}:m)}),[{id:uid(),ts:Date.now(),who:me,taskId:null,taskTitle:"",action:"비밀번호 변경",detail:""}]);
     setPwChange(null);alert("비밀번호가 변경되었습니다.");
   };
-  const openNew=(status)=>setDraft({_new:true,id:uid(),boardId:curBoard,title:"",channel:data.channels[0]?.id||"공통",brand:"",type:"채널운영",owner:me,start:"",due:"",priority:"mid",memo:"",progress:0,status:status||"todo",tags:[],checklist:[],links:[],comments:[],issues:[],repeat:"none",archived:false,deleted:false});
+  const openNew=(status)=>setDraft({_new:true,id:uid(),boardId:curBoard,title:"",channel:bScope==="in"?"공통":(data.channels.find((c)=>c.id!=="공통")?.id||"공통"),brand:"",type:"채널운영",owner:me,start:"",due:"",priority:"mid",memo:"",progress:0,status:status||"todo",tags:[],checklist:[],links:[],comments:[],issues:[],repeat:"none",archived:false,deleted:false});
   const openTask=(t)=>setDraft({...t,boardId:t.boardId||"공용",brand:t.brand||"",start:t.start||"",tags:[...(t.tags||[])],checklist:[...(t.checklist||[])],links:[...(t.links||[])],comments:[...(t.comments||[])],issues:[...(t.issues||[])]});
 
   const duplicateTask=(t)=>{
@@ -3189,7 +3192,12 @@ function Board() {
         </div>
       </>)}
 
-      {view==="board"&&(
+      {view==="board"&&(<>
+        <div className="ckpills">
+          {[{id:"in",label:"사내 업무"},{id:"ext",label:"외부채널"}].map((t)=>(
+            <button key={t.id} className={"ckpill"+(bScope===t.id?" on":"")} onClick={()=>setBScope(t.id)}>{t.label}<em>{scopeCnt[t.id]}</em></button>
+          ))}
+        </div>
         <div className="board">{cols.map((col)=>{const items=visible.filter((t)=>t.status===col.id);return(
           <div key={col.id} className="colwrap">
             <div className="colhead"><span>{col.label}</span><em>{items.length}</em></div>
@@ -3200,7 +3208,7 @@ function Board() {
             </div>
           </div>
         );})}</div>
-      )}
+      </>)}
 
       {view==="routine"&&(()=>{
         const toggleCollapse=(key)=>setRiCollapse((p)=>({...p,[key]:!p[key]}));
