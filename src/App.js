@@ -833,7 +833,7 @@ const CSS = `
 .btn.warn{background:var(--danger);}
 
 /* ── 보드 ── */
-.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start;}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start;}
 .colwrap{background:var(--col);border-radius:12px;padding:10px;}
 .colhead{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 10px;}
 .colhead span{font-size:14.5px;font-weight:700;letter-spacing:-.01em;}
@@ -868,6 +868,8 @@ const CSS = `
 .card.urgent{border:2px solid #CA3521;box-shadow:0 0 0 2px rgba(202,53,33,.18),var(--sh);}
 .card.high{border-left:3px solid #CA3521;}
 .card.low{opacity:.85;}
+.wb .pinbtn{position:absolute;top:6px;right:6px;background:none;border:none;cursor:pointer;font-size:13px;opacity:.25;padding:2px;filter:grayscale(1);}
+.wb .pinbtn:hover{opacity:.7;} .wb .pinbtn.on{opacity:1;filter:none;}
 .card.today{border:2px solid #F5A623;box-shadow:0 0 0 3px rgba(245,166,35,.25),var(--sh);}
 .card.late{border:3px solid #CA3521;box-shadow:0 0 0 4px rgba(202,53,33,.3),var(--sh);background:#FFF5F3;}
 .wb .ckpill.over{outline:2px dashed #0C66E4;background:#EEF4FF;}
@@ -1166,7 +1168,7 @@ const CSS = `
 .chsub .mrow{border-top:none;padding:6px 0;}
 .subhint{font-size:12px;color:var(--ink3);font-weight:600;}
 
-@media(max-width:1100px){.board{grid-template-columns:repeat(2,minmax(0,1fr));}.metrics{grid-template-columns:repeat(3,1fr);}.rwrap{grid-template-columns:1fr;}.rside{position:static;}}
+@media(max-width:1100px){.board{grid-template-columns:repeat(3,minmax(0,1fr));}.metrics{grid-template-columns:repeat(3,1fr);}.rwrap{grid-template-columns:1fr;}.rside{position:static;}}
 @media(max-width:680px){.board{grid-template-columns:1fr;}.metrics{grid-template-columns:repeat(2,1fr);}.r3{grid-template-columns:1fr;}.page{margin:0 8px;padding:12px;}}
 /* ══ Monday 스타일 테이블 ══ */
 .mdtoolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:8px;border-bottom:1px solid var(--line);}
@@ -1719,6 +1721,9 @@ function Board() {
   const [tabOver, setTabOver] = useState(null);
   const bTabs=useMemo(()=>{const bt=data.boardTabs||{};const names={in:"사내 업무",ext:"외부채널",...(bt.names||{})};const ord=(bt.order&&bt.order.length===2)?bt.order:["in","ext"];return ord.map((id)=>({id,label:names[id]}));},[data.boardTabs]);
   const saveBTabs=(names,order)=>{const now=Date.now();commit((d)=>({...d,boardTabs:{names,order},boardTabsUpdatedAt:now}),[]);};
+  const PIN={id:"__pin",label:"📌 고정 업무"};
+  const setPinned=(t,v)=>{if(!canEdit)return;const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((x)=>x.id===t.id?{...x,pinned:v,updatedAt:now,updatedBy:me}:x),updatedAt:now}),[mkLog(v?"업무 고정":"고정 해제",t)]);};
+  const pinDrop=(t,colId)=>{if(colId===PIN.id){if(!t.pinned)setPinned(t,true);return;}const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((x)=>x.id===t.id?{...x,pinned:false,status:colId,doneAt:null,updatedAt:now,updatedBy:me}:x),updatedAt:now}),[mkLog("고정 해제·상태 변경",t,cols.find((c)=>c.id===colId)?.label||colId)]);};
   const moveToScope=(taskId,scope)=>{const t=data.tasks.find((x)=>x.id===taskId);if(!t||!canEdit)return;const inside=(t.channel||"공통")==="공통";if((scope==="in")===inside)return;const ch=scope==="in"?"공통":(data.channels.find((c)=>c.id!=="공통")?.id||"공통");const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((x)=>x.id===taskId?{...x,channel:ch,updatedAt:now,updatedBy:me}:x),updatedAt:now}),[mkLog("탭 이동",t,ch)]);};
   const isInternal=(t)=>(t.channel||"공통")==="공통";
   const scopeCnt={in:live.filter(isInternal).length,ext:live.filter((t)=>!isInternal(t)).length};
@@ -3005,6 +3010,7 @@ function Board() {
       <div key={t.id} className={"card"+(late?" late":"")+(today?" today":"")+(t.status==="done"?" done":"")+(dragId===t.id?" drag":"")+(t.priority==="urgent"?" urgent":t.priority==="high"?" high":t.priority==="low"?" low":"")} style={{"--ch":chColor(t.channel)}}
         draggable={canEdit} onDragStart={(e)=>{setDragId(t.id);e.dataTransfer.effectAllowed="move";}} onDragEnd={()=>{setDragId(null);setOverCol(null);}} onClick={()=>openTask(t)}>
         <div className="cmeta">{todayTaskIds.has(t.id)&&<span className="tdbadge">오늘</span>}<span className="ch">{t.channel}</span><span>·</span><span>{t.type}</span>{t.repeat&&t.repeat!=="none"&&<><span>·</span><span>↻{REPEATS.find((r)=>r.id===t.repeat)?.label}</span></>}</div>
+        {canEdit&&<button className={"pinbtn"+(t.pinned?" on":"")} title={t.pinned?"고정 해제":"고정"} onClick={(e)=>{e.stopPropagation();setPinned(t,!t.pinned);}}>📌</button>}
         <p className="ctitle">{t.title}</p>
         {!!(t.tags||[]).length&&<div className="ctags">{t.tags.map((g)=><span key={g} className="tag">{g}</span>)}</div>}
         {(t.progress>0||ck.length>0)&&(()=>{
@@ -3216,13 +3222,13 @@ function Board() {
           ))}
           {canEdit&&<button className="ckpill" onClick={()=>setTabEdit(!tabEdit)}>{tabEdit?"완료":"✎ 탭 편집"}</button>}
         </div>
-        <div className="board">{cols.map((col)=>{const items=visible.filter((t)=>t.status===col.id);return(
+        <div className="board">{[PIN,...cols].map((col)=>{const items=col.id===PIN.id?visible.filter((t)=>t.pinned):visible.filter((t)=>!t.pinned&&t.status===col.id);return(
           <div key={col.id} className="colwrap">
             <div className="colhead"><span>{col.label}</span><em>{items.length}</em></div>
-            <div className={"colbody"+(overCol===col.id?" over":"")} onDragOver={(e)=>{if(dragId||todoDrag){e.preventDefault();setOverCol(col.id);}}} onDragLeave={()=>setOverCol((c)=>c===col.id?null:c)} onDrop={(e)=>{e.preventDefault();const t=data.tasks.find((x)=>x.id===dragId);if(t&&t.archived){const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((k)=>k.id===t.id?{...k,archived:false,status:col.id,doneAt:null,updatedAt:now,updatedBy:me}:k),updatedAt:now}),[mkLog("아카이브 해제",t,"오늘 할 일에서 보드로")]);}else if(t)moveTask(t,col.id);else{const td=(data.todos||[]).find((x)=>x.id===todoDrag);if(td)todoToTask(td,col.id);}setDragId(null);setTodoDrag(null);setOverCol(null);}}>
+            <div className={"colbody"+(overCol===col.id?" over":"")} onDragOver={(e)=>{if(dragId||todoDrag){e.preventDefault();setOverCol(col.id);}}} onDragLeave={()=>setOverCol((c)=>c===col.id?null:c)} onDrop={(e)=>{e.preventDefault();const pt=data.tasks.find((x)=>x.id===dragId);if(pt&&!pt.archived&&(col.id===PIN.id||pt.pinned)){pinDrop(pt,col.id);setDragId(null);setTodoDrag(null);setOverCol(null);return;}const t=data.tasks.find((x)=>x.id===dragId);if(t&&t.archived){const now=Date.now();commit((d)=>({...d,tasks:d.tasks.map((k)=>k.id===t.id?{...k,archived:false,status:col.id,doneAt:null,updatedAt:now,updatedBy:me}:k),updatedAt:now}),[mkLog("아카이브 해제",t,"오늘 할 일에서 보드로")]);}else if(t)moveTask(t,col.id);else{const td=(data.todos||[]).find((x)=>x.id===todoDrag);if(td)todoToTask(td,col.id);}setDragId(null);setTodoDrag(null);setOverCol(null);}}>
               {items.length===0&&<div className="empty">{dragId?"여기로 놓기":col.id==="todo"?"업무를 추가해 시작하세요":"비어 있음"}</div>}
               {items.map(renderCard)}
-              {canEdit&&<button className="addbtn" onClick={()=>openNew(col.id)}>+ 카드 추가</button>}
+              {canEdit&&<button className="addbtn" onClick={()=>{if(col.id===PIN.id){openNew(cols[0].id);setDraft((d)=>({...d,pinned:true}));}else openNew(col.id);}}>+ 카드 추가</button>}
             </div>
           </div>
         );})}</div>
