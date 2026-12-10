@@ -2639,17 +2639,21 @@ function Board() {
   const [promoOpen, setPromoOpen] = useState({});
   const [promoQ, setPromoQ] = useState("");
   const [promoCat, setPromoCat] = useState("전체");
+  const [promoSt, setPromoSt] = useState("전체");
   const promos=useMemo(()=>(data.promos||[]).filter((x)=>!x.deleted).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0)),[data.promos]);
   const promoCats=useMemo(()=>[...new Set(promos.map((x)=>(x.cat||"").trim()).filter(Boolean))].sort(),[promos]);
+  const PST=[["before","진행 전","#EBECF0","#626F86"],["doing","진행 중","#E9F2FF","#0C66E4"],["done","완료","#DFFCF0","#1F845A"]];
+  const stageOf=(x)=>{if(x.pstage)return x.pstage;const c=promoCalc(x);if(pNum(x.sent)>0||c.rev>0||c.orders>0)return "done";return (x.date||"")>todayStr()?"before":"doing";};
   const promoList=useMemo(()=>{
     let l=promos;
+    if(promoSt!=="전체")l=l.filter((x)=>stageOf(x)===promoSt);
     if(promoCat!=="전체")l=l.filter((x)=>(x.cat||"").trim()===promoCat);
     const q=promoQ.trim().toLowerCase();
     if(q){
       l=l.filter((x)=>promoText(x).includes(q));
     }
     return l;
-  },[promos,promoCat,promoQ]);
+  },[promos,promoCat,promoQ,promoSt]);
   const savedProducts=useMemo(()=>(data.promoProducts||[]).filter((x)=>!x.deleted),[data.promoProducts]);
   const saveProduct=(it)=>{const nm=(it.name||"").trim();if(!nm){alert("상품명을 먼저 입력해 주세요.");return;}
     commit((d)=>{const ex=(d.promoProducts||[]).filter((x)=>!x.deleted&&x.name===nm);
@@ -3830,6 +3834,9 @@ function Board() {
               <span style={{fontSize:12,color:"var(--ink3)"}}>{promoList.length===promos.length?`${promos.length}건`:`${promoList.length} / ${promos.length}건`}</span>
               <input className="inp" style={{marginLeft:"auto",minWidth:200,maxWidth:280}} placeholder="🔍 행사명·기획·상품·메모 검색" value={promoQ} onChange={(e)=>setPromoQ(e.target.value)} />
             </div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+              {[["전체","전체"],...PST.map((p)=>[p[0],p[1]])].map(([k,l])=><button key={k} onClick={()=>setPromoSt(k)} style={chipStyle(promoSt===k,true)}>{l} {k==="전체"?promos.length:promos.filter((x)=>stageOf(x)===k).length}</button>)}
+            </div>
             {promoCats.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
               {["전체",...promoCats].map((c)=><button key={c} onClick={()=>setPromoCat(c)} style={chipStyle(promoCat===c,true)}>{c}</button>)}
             </div>}
@@ -3892,7 +3899,7 @@ function Board() {
                 <div key={x.id} className={"pcard"+(open?" open":"")}>
                   <div className="phead" onClick={()=>setPromoOpen({...promoOpen,[x.id]:!open})}>
                     <span className="pchev">{open?"▾":"▸"}</span>
-                    <div className="pname">{x.name}{x.cat&&<span className="pch" style={{background:"#F3F0FF",color:"#5E4DB2"}}>{x.cat}</span>}{x.channel&&<span className="pch">{x.channel}</span>}<span className={"pst"+(done?" on":"")}>{done?(ns?"진행 완료":"발송 완료"):(ns?"진행 전":"발송 전")}</span>{ns&&<span className="pst">보내지 않음</span>}</div>
+                    <div className="pname">{x.name}{x.cat&&<span className="pch" style={{background:"#F3F0FF",color:"#5E4DB2"}}>{x.cat}</span>}{x.channel&&<span className="pch">{x.channel}</span>}{(()=>{const p=PST.find((q)=>q[0]===stageOf(x))||PST[0];return <span className="pst" style={{background:p[2],color:p[3]}}>{p[1]}</span>;})()}{ns&&<span className="pst">보내지 않음</span>}</div>
                     <div className="pdate">{x.date}{x.endDate&&x.endDate!==x.date?` ~ ${x.endDate}`:""}</div>
                   </div>
                   {open&&<div className="pbody">
@@ -5722,7 +5729,8 @@ function Board() {
             <div style={g2}>{F("행사명","name",{autoFocus:true,placeholder:"예) 11월 블랙프라이데이 알림톡"})}{F("채널","channel",{placeholder:"알림톡 / 문자 / 앱푸시 / 자사몰 …",list:"promo-ch"})}</div>
             <datalist id="promo-ch">{["알림톡","친구톡","문자(LMS)","앱푸시","이메일","자사몰 기획전","네이버","쿠팡","올리브영"].map((o)=><option key={o} value={o} />)}</datalist>
             <div style={g2}>{F("시작일","date",{type:"date"})}{F("종료일","endDate",{type:"date"})}</div>
-            <div style={g2}>{F("카테고리","cat",{placeholder:"예) 정기행사 / 신제품 / 시즌 / 리타겟팅",list:"promo-cat"})}</div>
+            <div style={g2}>{F("카테고리","cat",{placeholder:"예) 정기행사 / 신제품 / 시즌 / 리타겟팅",list:"promo-cat"})}
+              <div className="fld"><label>진행 단계</label><select className="inp" value={d.pstage||stageOf(d)} onChange={(e)=>setPromoDraft({...d,pstage:e.target.value})}>{PST.map((p)=><option key={p[0]} value={p[0]}>{p[1]}</option>)}</select></div></div>
             <datalist id="promo-cat">{promoCats.map((o)=><option key={o} value={o} />)}</datalist>
             <div className="fld pbox"><label><span className="pb-ic">🧭</span>기획양식 <span style={{fontWeight:500,color:"var(--ink3)"}}>↳ 하위 단계 · ＋ 같은 단계 추가 · × 삭제</span></label>
               {(()=>{
