@@ -2605,6 +2605,7 @@ function Board() {
   const [refCatFilter, setRefCatFilter] = useState("전체");
   const [refSubFilter, setRefSubFilter] = useState("전체");
   const [refQuery, setRefQuery] = useState("");
+  const [refImgDrag,setRefImgDrag]=useState(null);
   const [refAddOpen, setRefAddOpen] = useState(false);
   const [refDraft, setRefDraft] = useState(null);
   const [refPasteActive, setRefPasteActive] = useState(false);
@@ -4048,11 +4049,14 @@ function Board() {
                 <div className="modal-body">
                   {/* 이미지 업로드 */}
                   <div style={{marginBottom:14}}>
-                    <label style={{fontSize:12,fontWeight:700,color:"var(--ink3)",display:"block",marginBottom:6}}>이미지</label>
+                    <label style={{fontSize:12,fontWeight:700,color:"var(--ink3)",display:"block",marginBottom:6}}>이미지 <span style={{fontWeight:500}}>· 드래그로 순서 변경 (첫 번째가 대표)</span></label>
                     <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:8}}>
                       {(refDraft.images||[]).map((img,imgIdx)=>(
-                        <div key={img.id} style={{position:"relative"}}>
-                          <img src={img.src} alt="" style={{width:90,height:70,objectFit:"cover",borderRadius:7,cursor:"pointer",border:"1px solid var(--line)"}} onClick={()=>setLightbox({images:(refDraft.images||[]).map((im)=>im.src),index:imgIdx})} />
+                        <div key={img.id} style={{position:"relative",opacity:refImgDrag===img.id?.4:1}} draggable={canEdit}
+                          onDragStart={()=>setRefImgDrag(img.id)} onDragEnd={()=>setRefImgDrag(null)} onDragOver={(e)=>e.preventDefault()}
+                          onDrop={(e)=>{e.preventDefault();if(!refImgDrag||refImgDrag===img.id)return;const l=[...(refDraft.images||[])],f=l.findIndex((x)=>x.id===refImgDrag),t=l.findIndex((x)=>x.id===img.id);if(f<0||t<0)return;const [m]=l.splice(f,1);l.splice(t,0,m);setRefDraft({...refDraft,images:l});setRefImgDrag(null);}}>
+                          {imgIdx===0&&(refDraft.images||[]).length>1&&<span style={{position:"absolute",left:3,bottom:3,background:"#0C66E4",color:"#fff",fontSize:10,fontWeight:700,borderRadius:4,padding:"1px 5px"}}>대표</span>}
+                          <img src={img.src} alt="" style={{width:90,height:70,objectFit:"cover",borderRadius:7,cursor:"grab",border:"1px solid var(--line)"}} onClick={()=>setLightbox({images:(refDraft.images||[]).map((im)=>im.src),index:imgIdx})} />
                           <button onClick={()=>setRefDraft({...refDraft,images:refDraft.images.filter((x)=>x.id!==img.id)})}
                             style={{position:"absolute",top:2,right:2,background:"rgba(0,0,0,.6)",color:"#fff",border:"none",borderRadius:"50%",width:18,height:18,cursor:"pointer",fontSize:11,padding:0}}>×</button>
                         </div>
