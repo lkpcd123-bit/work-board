@@ -412,6 +412,10 @@ const externalizeImages=async(d)=>{
 };
 const resizeImage=(file,maxW=800,maxH=800,quality=0.75)=>new Promise((resolve)=>{
   const reader=new FileReader();
+  if(file.type==="image/gif"){ // GIF는 캔버스를 거치면 정지 이미지가 되므로 원본 유지 (드라이브 업로드 한도 3MB)
+    if(file.size<=3*1024*1024){reader.onload=(e)=>resolve(e.target.result);reader.readAsDataURL(file);return;}
+    alert("GIF가 3MB를 넘어 정지 이미지로 저장됩니다. 3MB 이하로 줄여서 올려주세요.");
+  }
   reader.onload=(e)=>{
     const img=new Image();
     img.onload=()=>{
