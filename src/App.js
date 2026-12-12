@@ -2716,6 +2716,21 @@ function Board() {
     imgs.forEach((src)=>setRefDraft((d)=>({...d,images:[...(d?.images||[]),{id:uid(),src}]})));
   };
 
+  // 래퍼런스 화면: 클릭/포커스 없이 어디서든 Ctrl+V로 이미지 붙여넣기
+  useEffect(()=>{
+    if(view!=="ref"||refTab!=="ref"||!canEdit)return;
+    const h=async(e)=>{
+      if(e.defaultPrevented)return;
+      const it=Array.from(e.clipboardData?.items||[]).find((i)=>i.type.startsWith("image/"));
+      if(!it)return;
+      e.preventDefault();
+      const src=await resizeImage(it.getAsFile(),1600,1600,0.9);
+      if(refAddOpen)setRefDraft((d)=>({...d,images:[...(d?.images||[]),{id:uid(),src}]}));
+      else{setRefDraft({title:"",cat:refCats[0]||"",memo:"",images:[{id:uid(),src}],fav:false});setRefAddOpen(true);}
+    };
+    document.addEventListener("paste",h);return()=>document.removeEventListener("paste",h);
+  });
+
   /* ── 재고관리 ── */
   const [todoOver, setTodoOver] = useState(false);
   const [todoDrag, setTodoDrag] = useState(null);
