@@ -2608,6 +2608,7 @@ function Board() {
   const refCats=useMemo(()=>effRefCats(data.refCats),[data.refCats]);
   const [refCatFilter, setRefCatFilter] = useState("전체");
   const [refSubFilter, setRefSubFilter] = useState("전체");
+  const [refSub2Filter, setRefSub2Filter] = useState("전체");
   const [refQuery, setRefQuery] = useState("");
   const [refImgDrag,setRefImgDrag]=useState(null);
   const [refAddOpen, setRefAddOpen] = useState(false);
@@ -2620,11 +2621,13 @@ function Board() {
     if(refCatFilter==="즐겨찾기")list=list.filter((r)=>r.fav);
     else if(refCatFilter!=="전체")list=list.filter((r)=>r.cat===refCatFilter);
     if(refSubFilter!=="전체")list=list.filter((r)=>(r.sub||"")===refSubFilter);
+    if(refSub2Filter!=="전체")list=list.filter((r)=>(r.sub2||"")===refSub2Filter);
     const q=refQuery.trim().toLowerCase();
-    if(q)list=list.filter((r)=>`${r.title||""} ${r.memo||""} ${r.cat||""} ${r.sub||""}`.toLowerCase().includes(q));
+    if(q)list=list.filter((r)=>`${r.title||""} ${r.memo||""} ${r.cat||""} ${r.sub||""} ${r.sub2||""}`.toLowerCase().includes(q));
     return list;
-  },[refs,refCatFilter,refSubFilter,refQuery]);
+  },[refs,refCatFilter,refSubFilter,refSub2Filter,refQuery]);
   const refSubOf=(cat)=>[...new Set(refs.filter((r)=>r.cat===cat).map((r)=>r.sub).filter(Boolean))].sort();
+  const refSub2Of=(cat,sub)=>[...new Set(refs.filter((r)=>r.cat===cat&&r.sub===sub).map((r)=>r.sub2).filter(Boolean))].sort();
   const [refTab, setRefTab] = useState("ref");
   const [promoDraft, setPromoDraft] = useState(null);
   const [promoFull, setPromoFull] = useState(true);
@@ -3983,21 +3986,29 @@ function Board() {
           <div className="panel" style={{marginBottom:12,padding:"12px 16px"}}>
             <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
               <input className="inp" style={{flex:1,minWidth:160}} placeholder="검색..." value={refQuery} onChange={(e)=>setRefQuery(e.target.value)} />
-              <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+              {canEdit&&<button className="btn-save" onClick={()=>{setRefDraft({title:"",cat:refCats[0]||"",memo:"",images:[],fav:false});setRefAddOpen(true);}}>+ 추가</button>}
+            </div>
+            <div style={{marginTop:10}}>
+              <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}><span style={{fontSize:11,color:"var(--ink3)",width:42}}>대분류</span>
                 {["전체","즐겨찾기",...refCats].map((c)=>(
-                  <button key={c} onClick={()=>{setRefCatFilter(c);setRefSubFilter("전체");}}
+                  <button key={c} onClick={()=>{setRefCatFilter(c);setRefSubFilter("전체");setRefSub2Filter("전체");}}
                     style={chipStyle(refCatFilter===c)}>
                     {c==="즐겨찾기"?"⭐ "+c:c}
                   </button>
                 ))}
                 <button onClick={()=>setRefCatEdit(!refCatEdit)} style={{padding:"5px 10px",borderRadius:20,border:"1.5px solid var(--line)",fontSize:12,background:"var(--bg)",cursor:"pointer"}}>⚙ 분류</button>
               </div>
-              {canEdit&&<button className="btn-save" onClick={()=>{setRefDraft({title:"",cat:refCats[0]||"",memo:"",images:[],fav:false});setRefAddOpen(true);}}>+ 추가</button>}
             </div>
             {refSubOf(refCatFilter).length>0&&(
               <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:10,alignItems:"center"}}>
-                <span style={{fontSize:11,color:"var(--ink3)"}}>중분류</span>
-                {["전체",...refSubOf(refCatFilter)].map((c)=><button key={c} onClick={()=>setRefSubFilter(c)} style={chipStyle(refSubFilter===c,true)}>{c}</button>)}
+                <span style={{fontSize:11,color:"var(--ink3)",width:42}}>중분류</span>
+                {["전체",...refSubOf(refCatFilter)].map((c)=><button key={c} onClick={()=>{setRefSubFilter(c);setRefSub2Filter("전체");}} style={chipStyle(refSubFilter===c,true)}>{c}</button>)}
+              </div>
+            )}
+            {refSubFilter!=="전체"&&refSub2Of(refCatFilter,refSubFilter).length>0&&(
+              <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8,alignItems:"center"}}>
+                <span style={{fontSize:11,color:"var(--ink3)",width:42}}>소분류</span>
+                {["전체",...refSub2Of(refCatFilter,refSubFilter)].map((c)=><button key={c} onClick={()=>setRefSub2Filter(c)} style={chipStyle(refSub2Filter===c,true)}>{c}</button>)}
               </div>
             )}
             {/* 분류 관리 */}
@@ -4044,7 +4055,7 @@ function Board() {
                   ?<img src={r.images[0].src} alt={r.title} />
                   :<div style={{height:140,background:"var(--bg)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:32}}>🖼</div>}
                 <div className="refbody">
-                  {r.cat&&<div className="refcat">{r.cat}{r.sub?" > "+r.sub:""}</div>}
+                  {r.cat&&<div className="refcat">{r.cat}{r.sub?" > "+r.sub:""}{r.sub&&r.sub2?" > "+r.sub2:""}</div>}
                   <div className="reftitle">{r.title||"제목 없음"}{(r.images||[]).length>1&&<span style={{fontSize:11,color:"var(--ink3)",fontWeight:400,marginLeft:6}}>🖼 {r.images.length}</span>}</div>
                   {r.memo&&<div className="refmemo">{r.memo}</div>}
                   <div className="reffoot">
@@ -4102,6 +4113,10 @@ function Board() {
                   <div className="fld" style={{marginBottom:10}}><label>중분류 (선택)</label>
                     <input list="ref-subs" value={refDraft.sub||""} onChange={(e)=>setRefDraft({...refDraft,sub:e.target.value})} placeholder="예) 상세페이지" />
                     <datalist id="ref-subs">{refSubOf(refDraft.cat||"").map((x)=><option key={x} value={x} />)}</datalist>
+                  </div>
+                  <div className="fld" style={{marginBottom:10}}><label>소분류 (선택)</label>
+                    <input list="ref-sub2s" value={refDraft.sub2||""} onChange={(e)=>setRefDraft({...refDraft,sub2:e.target.value})} placeholder="예) 신규맛" />
+                    <datalist id="ref-sub2s">{refSub2Of(refDraft.cat||"",refDraft.sub||"").map((x)=><option key={x} value={x} />)}</datalist>
                   </div>
                   <div className="fld" style={{marginBottom:10}}><label>메모</label><textarea value={refDraft.memo||""} onChange={(e)=>setRefDraft({...refDraft,memo:e.target.value})} placeholder="출처, 참고사항, 활용 아이디어..." style={{height:80}} /></div>
                   <div style={{display:"flex",alignItems:"center",gap:8}}>
