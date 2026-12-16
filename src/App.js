@@ -534,6 +534,8 @@ const resolveRow=(row,src)=>{
 const promoSales=(p)=>p.sales||(p.items||[]).filter((i)=>pNum(i.sold)>0);
 const promoCols=(p)=>(p&&p.cols)||[{id:"cost",name:"제품가"},{id:"ship",name:"배송비"},{id:"gift",name:"사은품"},{id:"cpn",name:"쿠폰"}];
 // 상품 한 줄: 매출 = 행사가×판매수량, 비용 = 제품가·배송비(수량분) + 수수료(매출×수수료율)
+// 쇼핑몰별 수수료율(%) — 행사 채널명이 일치하면 수수료율 자동 입력
+const MALL_FEES=[["GSSHOP",30],["에이블리",17.5],["지그재그-포스티",27],["CJ온스타일",25],["카페24(신)",3.63],["카카오톡 스토어",10],["스마트스토어",7.63],["11번가",13],["쿠팡",11.66],["토스 쇼핑",11],["스마트스토어-B",5.63],["그립",17],["무신사",30],["카카오 선물하기",20],["CJ온스타일 (15%)",15]];
 const itemCalc=(it,feeRate,cols)=>{
   const has=String(it.sale??"")!=="";
   const promo=has?pNum(it.sale)-pNum(it.coupon):null,q=pNum(it.qty),l=pNum(it.list),sold=pNum(it.sold);
@@ -5764,8 +5766,8 @@ function Board() {
           <h2>{d._new?"새 행사":"행사 상세"}<button type="button" className="pfull" onClick={()=>setPromoFull(!promoFull)}>{promoFull?"⤡ 창 모드":"⤢ 전체 화면"}</button></h2>
           <div className="modal-body">
             <div className="psec">① 기획</div>
-            <div style={g2}>{F("행사명","name",{autoFocus:true,placeholder:"예) 11월 블랙프라이데이 알림톡"})}{F("채널","channel",{placeholder:"알림톡 / 문자 / 앱푸시 / 자사몰 …",list:"promo-ch"})}</div>
-            <datalist id="promo-ch">{["알림톡","친구톡","문자(LMS)","앱푸시","이메일","자사몰 기획전","네이버","쿠팡","올리브영"].map((o)=><option key={o} value={o} />)}</datalist>
+            <div style={g2}>{F("행사명","name",{autoFocus:true,placeholder:"예) 11월 블랙프라이데이 알림톡"})}{F("채널","channel",{placeholder:"쇼핑몰 선택 시 수수료율 자동 입력",list:"promo-ch",onChange:(e)=>{const v=e.target.value,m=MALL_FEES.find((x)=>x[0]===v);setPromoDraft({...d,channel:v,...(m?{feeRate:String(m[1])}:{})});}})}</div>
+            <datalist id="promo-ch">{["알림톡","친구톡","문자(LMS)","앱푸시","이메일","자사몰 기획전","올리브영",...MALL_FEES.map((x)=>x[0])].map((o)=><option key={o} value={o} />)}</datalist>
             <div style={g2}>{F("시작일","date",{type:"date"})}{F("종료일","endDate",{type:"date"})}</div>
             <div style={g2}>{F("카테고리","cat",{placeholder:"예) 정기행사 / 신제품 / 시즌 / 리타겟팅",list:"promo-cat"})}
               <div className="fld"><label>진행 단계</label><select className="inp" value={d.pstage||stageOf(d)} onChange={(e)=>setPromoDraft({...d,pstage:e.target.value})}>{PST.map((p)=><option key={p[0]} value={p[0]}>{p[1]}</option>)}</select></div></div>
