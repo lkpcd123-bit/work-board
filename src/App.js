@@ -584,6 +584,8 @@ const promoCalc=(p)=>{
   v.roas=div(rev,totalCost);
   return {...v,auto,autoVat,fields,fieldCost,ics,sales,cols,colTot,colSum,soldQty,orders,itemsRev,rev,feeCost,lines,vat,extra,totalCost,margin:rev>0&&v.profit!=null?v.profit/rev:null};
 };
+// 총 결과에 합쳐 보여줄 CRM(푸시) 지표
+const crmRows=(p,c)=>p.noSend?[]:[["발송",fWon(pNum(p.sent))],["읽음",fWon(pNum(p.read))],["클릭",fWon(pNum(p.click))],["오픈율",fPct(c.openRate)],["CTR",fPct(c.ctr)],["CTOR",fPct(c.ctor)],["CVR",fPct(c.cvr)],["구매전환율",fPct(c.buyRate)],["주문고객",fWon(c.orders)],["객단가",fWon(c.aov)],["ROAS",c.roas==null?"-":Math.round(c.roas*100)+"%"]];
 // 전략 트리: 노드 {id,label,text,children}. fn은 노드를 받아 교체할 노드(배열이면 여러 개)나 null(삭제)을 반환
 const tUpd=(ns,id,fn)=>ns.flatMap((n)=>n.id===id?[].concat(fn(n)||[]):[{...n,children:tUpd(n.children||[],id,fn)}]);
 const tHas=(n)=>!n.skip&&(!!(n.text||"").trim()||(n.children||[]).some(tHas)||(n.chk&&n.done));
@@ -1002,6 +1004,8 @@ const CSS = `
 .psum i{display:block;font-style:normal;font-size:11px;color:var(--ink3);margin-top:2px;}
 .pbreak{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;}
 .pbreak>div{flex:1;min-width:92px;background:#F7F8F9;border:1px solid var(--line);border-radius:8px;padding:8px 11px;}
+.pbreak.crm{margin-bottom:6px;}
+.pbreak.crm>div{background:#E9F2FF;min-width:84px;}
 .pbreak>div.hi{background:#FFF7D6;}
 .pbreak>div.pf{background:#E3FCEF;min-width:120px;}
 .pbreak span{display:block;font-size:11.5px;color:var(--ink3);}
@@ -3958,10 +3962,8 @@ function Board() {
                       {x.comp&&<p className="pmemo">{x.comp}</p>}
                     </div>}
                     {!items.length&&x.comp&&<div className="psc"><h4>구성</h4><p className="pmemo">{x.comp}</p></div>}
-                    {!ns&&(pNum(x.sent)>0||x.sendAt)&&<div className="psc"><h4>발송</h4><div className="pgrp" style={{paddingLeft:0}}>
-                      {K("발송",fWon(pNum(x.sent)))}{K("읽음",fWon(pNum(x.read)))}{K("클릭",fWon(pNum(x.click)))}{K("오픈율",fPct(c.openRate))}{K("CTR",fPct(c.ctr))}{K("CTOR",fPct(c.ctor))}
-                    </div></div>}
                     {done?<div className="psc"><h4>총 결과</h4>
+                      {crmRows(x,c).length>0&&<div className="pbreak crm">{crmRows(x,c).map(([l,v])=>(<div key={l}><span>CRM · {l}</span><b>{v}</b></div>))}</div>}
                       {(()=>{const rows=[["전체 매출",c.rev,1],...c.cols.map((cl)=>[cl.name,c.colTot[cl.id]||0]),["수수료",c.feeCost],...c.fields.filter((f)=>f.deduct&&f.unit!=="개").map((f)=>[f.name||"항목",f.amount]),...(x.costs||[]).filter((z)=>pNum(z.amt)>0).map((z)=>[z.name||"기타",pNum(z.amt)]),["매출 VAT",c.vat],["발송비",c.sendCost],["기타 비용",c.extra]].filter(([,v],i)=>i===0||v>0);
                         return(<div className="pbreak">
                           {rows.map(([l,v],i)=>(<div key={l+i} className={i===0?"hi":""}><span>{l}</span><b>{fWon(v)}</b><i>{i===0||!(c.rev>0)?"":(v/c.rev*100).toFixed(1)+"%"}</i></div>))}
@@ -5871,10 +5873,6 @@ function Board() {
             <div className="psec">③ 자동 계산 <span style={{fontWeight:500,color:"var(--ink3)",fontSize:12}}>— 비워 두면 자동, 값을 넣으면 그 값으로 고정(노란 칸)</span></div>
             <div style={g4}>{A("오픈율 %","openRate","읽음÷발송")}{A("CTR %","ctr","클릭÷발송")}{A("CTOR %","ctor","클릭÷읽음")}{A("CVR %","cvr","주문÷클릭")}</div>
             <div style={g4}>{A("구매전환율 %","buyRate","주문÷발송")}{A("객단가","aov","주문금액÷주문고객")}{A("발송비","sendCost","발송×건당")}{A("공헌이익","profit","매출×이익률−비용")}</div>
-            <div className="pres">
-              <><span>오픈율 <b>{fPct(c.openRate)}</b></span><span>CTR <b>{fPct(c.ctr)}</b></span><span>CTOR <b>{fPct(c.ctor)}</b></span><span>CVR <b>{fPct(c.cvr)}</b></span><span>구매전환율 <b>{fPct(c.buyRate)}</b></span></><span>객단가 <b>{fWon(c.aov)}</b></span><span>ROAS <b>{c.roas==null?"-":Math.round(c.roas*100)+"%"}</b></span>
-              <span>공헌이익 <b style={{color:c.profit==null?undefined:c.profit<0?"#CA3521":"#1F845A"}}>{c.profit==null?"이익률 입력 필요":fWon(c.profit)+"원"}</b></span>
-            </div>
             </>}
             <div className="psec">④ 총 결과 (입력) <span style={{fontWeight:500,color:"var(--ink3)",fontSize:12}}>— 무엇이 얼마나 팔렸는지 넣으면 매출·공헌이익이 자동 계산됩니다</span></div>
             <div className="plegend"><span><i className="lg-in" />직접 입력</span><span><i className="lg-au" />자동 계산</span><span><i className="lg-ov" />자동값을 내가 고침</span></div>
@@ -5969,6 +5967,7 @@ function Board() {
                 </div>
               </div>
             </div>
+            {crmRows(d,c).length>0&&<div className="pbreak crm" style={{marginBottom:6}}>{crmRows(d,c).map(([l,v])=>(<div key={l}><span>CRM · {l}</span><b>{v}</b></div>))}</div>}
             {(()=>{const rows=[["전체 매출",c.rev,"rev"],...c.cols.map((cl)=>[cl.name,c.colTot[cl.id]||0]),["수수료",c.feeCost],...c.fields.filter((f)=>f.deduct&&f.unit!=="개").map((f)=>[f.name||"항목",f.amount]),...(d.costs||[]).filter((z)=>pNum(z.amt)>0).map((z)=>[z.name||"기타",pNum(z.amt)]),["매출 VAT",c.vat],["발송비",c.sendCost],["기타 비용",c.extra]].filter(([,v],i)=>i===0||v>0);
               return(<div className="pbreak">
                 {rows.map(([l,v],i)=>(<div key={l+i} className={i===0?"hi":""}><span>{l}</span><b>{fWon(v)}</b><i>{i===0||!(c.rev>0)?"":(v/c.rev*100).toFixed(1)+"%"}</i></div>))}
