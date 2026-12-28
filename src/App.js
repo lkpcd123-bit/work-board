@@ -585,7 +585,7 @@ const promoCalc=(p)=>{
   return {...v,auto,autoVat,fields,fieldCost,ics,sales,cols,colTot,colSum,soldQty,orders,itemsRev,rev,feeCost,lines,vat,extra,totalCost,margin:rev>0&&v.profit!=null?v.profit/rev:null};
 };
 // 총 결과에 합쳐 보여줄 CRM(푸시) 지표
-const crmRows=(p,c)=>p.noSend?[]:[["발송",fWon(pNum(p.sent))],["읽음",fWon(pNum(p.read))],["클릭",fWon(pNum(p.click))],["오픈율",fPct(c.openRate)],["CTR",fPct(c.ctr)],["CTOR",fPct(c.ctor)],["CVR",fPct(c.cvr)],["구매전환율",fPct(c.buyRate)],["주문고객",fWon(c.orders)],["객단가",fWon(c.aov)],["ROAS",c.roas==null?"-":Math.round(c.roas*100)+"%"]];
+const crmRows=(p,c)=>[...(p.noSend?[]:[["발송",fWon(pNum(p.sent))],["읽음",fWon(pNum(p.read))],["클릭",fWon(pNum(p.click))],["오픈율 (발송 대비 읽음)",fPct(c.openRate)],["CTR (발송 대비 클릭)",fPct(c.ctr)],["CTOR (읽음 대비 클릭)",fPct(c.ctor)],["CVR (클릭 대비 주문)",fPct(c.cvr)],["구매전환율 (발송 대비 주문)",fPct(c.buyRate)]]),["주문고객",fWon(c.orders)+"명"],["객단가 (매출÷주문고객)",fWon(c.aov)],["ROAS (매출÷총비용)",c.roas==null?"-":Math.round(c.roas*100)+"%"]];
 // 전략 트리: 노드 {id,label,text,children}. fn은 노드를 받아 교체할 노드(배열이면 여러 개)나 null(삭제)을 반환
 const tUpd=(ns,id,fn)=>ns.flatMap((n)=>n.id===id?[].concat(fn(n)||[]):[{...n,children:tUpd(n.children||[],id,fn)}]);
 const tHas=(n)=>!n.skip&&(!!(n.text||"").trim()||(n.children||[]).some(tHas)||(n.chk&&n.done));
@@ -1006,6 +1006,7 @@ const CSS = `
 .pbreak>div{flex:1;min-width:92px;background:#F7F8F9;border:1px solid var(--line);border-radius:8px;padding:8px 11px;}
 .pbreak.crm{margin-bottom:6px;}
 .pbreak.crm>div{background:#E9F2FF;min-width:84px;}
+.pbreak.crm span{white-space:normal;}
 .pbreak>div.hi{background:#FFF7D6;}
 .pbreak>div.pf{background:#E3FCEF;min-width:120px;}
 .pbreak span{display:block;font-size:11.5px;color:var(--ink3);}
@@ -3920,7 +3921,6 @@ function Board() {
                   </div>);});
               return promoList.map((x)=>{
                 const c=promoCalc(x),ns=!!x.noSend,done=pNum(x.sent)>0||c.rev>0||c.orders>0,open=!!promoOpen[x.id];
-                const K=(l,v,hi)=><div className="pk"><span>{l}</span><b style={hi}>{v}</b></div>;
                 const items=(x.items||[]).filter((i)=>i.name||i.sale||i.list);
                 const hasTree=(x.tree||[]).some(tHas);
                 const legacy=[["명분",x.reason],["타겟",x.target],["세그먼트",x.segment],["베네핏",x.benefit]].filter(([,v])=>v);
@@ -3963,13 +3963,12 @@ function Board() {
                     </div>}
                     {!items.length&&x.comp&&<div className="psc"><h4>구성</h4><p className="pmemo">{x.comp}</p></div>}
                     {done?<div className="psc"><h4>총 결과</h4>
-                      {crmRows(x,c).length>0&&<div className="pbreak crm">{crmRows(x,c).map(([l,v])=>(<div key={l}><span>CRM · {l}</span><b>{v}</b></div>))}</div>}
+                      {crmRows(x,c).length>0&&<div className="pbreak crm">{crmRows(x,c).map(([l,v])=>(<div key={l}><span>{l}</span><b>{v}</b></div>))}</div>}
                       {(()=>{const rows=[["전체 매출",c.rev,1],...c.cols.map((cl)=>[cl.name,c.colTot[cl.id]||0]),["수수료",c.feeCost],...c.fields.filter((f)=>f.deduct&&f.unit!=="개").map((f)=>[f.name||"항목",f.amount]),...(x.costs||[]).filter((z)=>pNum(z.amt)>0).map((z)=>[z.name||"기타",pNum(z.amt)]),["매출 VAT",c.vat],["발송비",c.sendCost],["기타 비용",c.extra]].filter(([,v],i)=>i===0||v>0);
                         return(<div className="pbreak">
                           {rows.map(([l,v],i)=>(<div key={l+i} className={i===0?"hi":""}><span>{l}</span><b>{fWon(v)}</b><i>{i===0||!(c.rev>0)?"":(v/c.rev*100).toFixed(1)+"%"}</i></div>))}
                           <div className="pf"><span>공헌이익</span><b style={{color:c.profit==null?undefined:c.profit<0?"#CA3521":"#1F845A"}}>{fWon(c.profit)}</b><i>{fPct(c.margin)}</i></div>
                         </div>);})()}
-                      <div className="pgrp" style={{marginTop:12}}>{K("주문고객",fWon(c.orders)+"명")}{K("객단가",fWon(c.aov))}{!ns&&K("구매전환율",fPct(c.buyRate))}{!ns&&K("CVR",fPct(c.cvr))}{K("ROAS",c.roas==null?"-":Math.round(c.roas*100)+"%")}</div>
                       {c.ics.some((i)=>i.sold>0)&&<div style={{overflowX:"auto",marginTop:12}}><table className="rtbl">
                         <thead><tr>{["상품명","판매수량","행사가",...c.cols.map((cl)=>cl.name||"비용"),"총원가","매출VAT","총매출","수수료","영업이익","이익률","구매비율"].map((h,n)=><th key={h+n}>{h}</th>)}</tr></thead>
                         <tbody>{(()=>{const qt=c.ics.reduce((a,i)=>a+i.sold,0);return c.sales.map((it,n)=>{const ic=c.ics[n];if(!(ic.sold>0))return null;return(
@@ -5967,7 +5966,7 @@ function Board() {
                 </div>
               </div>
             </div>
-            {crmRows(d,c).length>0&&<div className="pbreak crm" style={{marginBottom:6}}>{crmRows(d,c).map(([l,v])=>(<div key={l}><span>CRM · {l}</span><b>{v}</b></div>))}</div>}
+            {crmRows(d,c).length>0&&<div className="pbreak crm" style={{marginBottom:6}}>{crmRows(d,c).map(([l,v])=>(<div key={l}><span>{l}</span><b>{v}</b></div>))}</div>}
             {(()=>{const rows=[["전체 매출",c.rev,"rev"],...c.cols.map((cl)=>[cl.name,c.colTot[cl.id]||0]),["수수료",c.feeCost],...c.fields.filter((f)=>f.deduct&&f.unit!=="개").map((f)=>[f.name||"항목",f.amount]),...(d.costs||[]).filter((z)=>pNum(z.amt)>0).map((z)=>[z.name||"기타",pNum(z.amt)]),["매출 VAT",c.vat],["발송비",c.sendCost],["기타 비용",c.extra]].filter(([,v],i)=>i===0||v>0);
               return(<div className="pbreak">
                 {rows.map(([l,v],i)=>(<div key={l+i} className={i===0?"hi":""}><span>{l}</span><b>{fWon(v)}</b><i>{i===0||!(c.rev>0)?"":(v/c.rev*100).toFixed(1)+"%"}</i></div>))}
