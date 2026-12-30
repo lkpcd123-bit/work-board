@@ -53,6 +53,21 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7
 // 행사 가격표: 표(그룹)마다 상품 줄 — 행사가=판매가−쿠폰, 개당=행사가÷수량, 적립금=행사가×적립률, 할인율=1−행사가÷정상가
 const newPriceRow=()=>({id:uid(),name:"",qty:"",list:"",sale:"",coupon:"",gift:""});
 const PRICE_SAMPLE=[["대용량 1통",1,52800,27800,0],["대용량 3통",3,158400,69800,0],["대용량 5통",5,264000,108800,0]];
+// 가격표 입력 칸: 컴포넌트가 다시 그려져도 포커스 유지, 금액은 쉼표 표시, 포커스를 잃거나 Enter 시 저장
+function PCell({value,onSave,money,disabled}){
+  const fmt=(v)=>{const d=String(v??"").replace(/[^\d]/g,"");return d?Number(d).toLocaleString():"";};
+  const base=money?fmt(value):String(value??"");
+  const [txt,setTxt]=useState(base);
+  const [foc,setFoc]=useState(false);
+  useEffect(()=>{if(!foc)setTxt(base);},[base,foc]);
+  const commitV=()=>{const v=money?txt.replace(/[^\d]/g,""):txt;if(v!==String(value??""))onSave(v);};
+  return <input disabled={disabled} value={txt} inputMode={money?"numeric":undefined}
+    style={{width:"100%",border:foc?"1px solid #0C66E4":"1px solid transparent",background:foc?"#fff":"transparent",textAlign:"center",fontSize:13.5,padding:"5px 4px",borderRadius:5,fontFamily:"inherit"}}
+    onFocus={(e)=>{setFoc(true);e.target.select();}}
+    onChange={(e)=>setTxt(money?fmt(e.target.value):e.target.value)}
+    onBlur={()=>{setFoc(false);commitV();}}
+    onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} />;
+}
 const PRICE_CATS=["대용량","파우치","애사비","쿠알로"];
 function PriceView({tables:allTables,canEdit,commit,me}){
   const [cat,setCat]=useState(PRICE_CATS[0]);
@@ -64,12 +79,7 @@ function PriceView({tables:allTables,canEdit,commit,me}){
   const del=(t)=>{if(window.confirm(`"${t.name}" 표를 삭제할까요?`))upd(t.id,(x)=>({...x,deleted:true}));};
   const th={padding:"8px 10px",fontSize:13,fontWeight:800,borderBottom:"1.5px solid #111",textAlign:"center",whiteSpace:"nowrap"};
   const td={padding:"4px 6px",fontSize:13.5,textAlign:"center",borderBottom:"1px solid var(--line)"};
-  const ip={width:"100%",border:"1px solid transparent",background:"transparent",textAlign:"center",fontSize:13.5,padding:"5px 4px",borderRadius:5,fontFamily:"inherit"};
-  // 칸 입력: 포커스를 잃을 때 한 번만 저장
-  const Cell=({t,r,k,w,left})=><input style={{...ip,width:w||"100%",textAlign:left?"left":"center"}} disabled={!canEdit} key={r.id+k+(r[k]??"")} defaultValue={r[k]??""}
-    onFocus={(e)=>{e.target.style.border="1px solid #0C66E4";e.target.style.background="#fff";}}
-    onBlur={(e)=>{e.target.style.border="1px solid transparent";e.target.style.background="transparent";const v=e.target.value;if(v!==(r[k]??""))upd(t.id,(x)=>({...x,rows:x.rows.map((q)=>q.id===r.id?{...q,[k]:v}:q)}));}}
-    onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} />;
+  const setRow=(t,r,k,v)=>upd(t.id,(x)=>({...x,rows:x.rows.map((q)=>q.id===r.id?{...q,[k]:v}:q)}));
   return(
     <div>
       <div className="ckpills">
@@ -106,16 +116,16 @@ function PriceView({tables:allTables,canEdit,commit,me}){
             <tbody>{rows.map((r)=>{
               const list=pNum(r.list),sale=pNum(r.sale),coupon=pNum(r.coupon),qty=pNum(r.qty),act=sale-coupon,has=sale>0;
               return(<tr key={r.id}>
-                <td style={td}><Cell t={t} r={r} k="name" /></td>
-                <td style={td}><Cell t={t} r={r} k="qty" /></td>
-                <td style={td}><Cell t={t} r={r} k="list" /></td>
-                <td style={td}><Cell t={t} r={r} k="sale" /></td>
-                <td style={td}><Cell t={t} r={r} k="coupon" /></td>
+                <td style={td}><PCell disabled={!canEdit} money={false} value={r.name} onSave={(v)=>setRow(t,r,"name",v)} /></td>
+                <td style={td}><PCell disabled={!canEdit} money={false} value={r.qty} onSave={(v)=>setRow(t,r,"qty",v)} /></td>
+                <td style={td}><PCell disabled={!canEdit} money={true} value={r.list} onSave={(v)=>setRow(t,r,"list",v)} /></td>
+                <td style={td}><PCell disabled={!canEdit} money={true} value={r.sale} onSave={(v)=>setRow(t,r,"sale",v)} /></td>
+                <td style={td}><PCell disabled={!canEdit} money={true} value={r.coupon} onSave={(v)=>setRow(t,r,"coupon",v)} /></td>
                 <td style={{...td,fontWeight:900,fontSize:17,background:"#FFF3B0",color:"#B42318"}}>{has?fWon(act):"-"}</td>
                 <td style={td}>{has&&qty>0?fWon(act/qty):"-"}</td>
                 <td style={td}>{has?fWon(act*rate/100):"-"}</td>
                 <td style={{...td,fontWeight:800}}>{has&&list>0?Math.round((1-act/list)*100)+"%":"-"}</td>
-                <td style={td}><Cell t={t} r={r} k="gift" /></td>
+                <td style={td}><PCell disabled={!canEdit} money={false} value={r.gift} onSave={(v)=>setRow(t,r,"gift",v)} /></td>
                 <td style={td}>{canEdit&&<button title="줄 삭제" style={{background:"none",border:"none",color:"var(--ink3)",cursor:"pointer",fontSize:14}} onClick={()=>upd(t.id,(x)=>({...x,rows:x.rows.filter((q)=>q.id!==r.id)}))}>×</button>}</td>
               </tr>);})}</tbody>
           </table>
