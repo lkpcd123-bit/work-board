@@ -62,7 +62,7 @@ function PCell({value,onSave,money,disabled}){
   useEffect(()=>{if(!foc)setTxt(base);},[base,foc]);
   const commitV=()=>{const v=money?txt.replace(/[^\d]/g,""):txt;if(v!==String(value??""))onSave(v);};
   return <input disabled={disabled} value={txt} inputMode={money?"numeric":undefined}
-    style={{width:"100%",border:foc?"1px solid #0C66E4":"1px solid transparent",background:foc?"#fff":"transparent",textAlign:"center",fontSize:13.5,padding:"5px 4px",borderRadius:5,fontFamily:"inherit"}}
+    style={{width:"100%",border:foc?"1px solid #0C66E4":"1px solid transparent",background:foc?"#fff":"transparent",textAlign:"center",fontFamily:"inherit",fontSize:14,fontVariantNumeric:"tabular-nums",padding:"5px 4px",borderRadius:5}}
     onFocus={(e)=>{setFoc(true);e.target.select();}}
     onChange={(e)=>setTxt(money?fmt(e.target.value):e.target.value)}
     onBlur={()=>{setFoc(false);commitV();}}
@@ -78,7 +78,7 @@ function PriceView({tables:allTables,canEdit,commit,me}){
   const copy=(t)=>commit((d)=>({...d,priceTables:[...(d.priceTables||[]),{...t,id:uid(),name:t.name+" (복사)",rows:(t.rows||[]).map((q)=>({...q,id:uid()})),createdAt:Date.now(),updatedAt:Date.now(),createdBy:me||"익명"}],updatedAt:Date.now()}),[]);
   const del=(t)=>{if(window.confirm(`"${t.name}" 표를 삭제할까요?`))upd(t.id,(x)=>({...x,deleted:true}));};
   const th={padding:"8px 10px",fontSize:13,fontWeight:800,borderBottom:"1.5px solid #111",textAlign:"center",whiteSpace:"nowrap"};
-  const td={padding:"4px 6px",fontSize:13.5,textAlign:"center",borderBottom:"1px solid var(--line)"};
+  const td={padding:"4px 6px",fontSize:14,textAlign:"center",borderBottom:"1px solid var(--line)"};
   const setRow=(t,r,k,v)=>upd(t.id,(x)=>({...x,rows:x.rows.map((q)=>q.id===r.id?{...q,[k]:v}:q)}));
   return(
     <div>
@@ -110,7 +110,7 @@ function PriceView({tables:allTables,canEdit,commit,me}){
             {canEdit&&<button style={{background:"none",border:"none",color:"var(--danger)",cursor:"pointer",fontSize:12,fontWeight:700}} onClick={()=>del(t)}>표 삭제</button>}
           </div>
           <div style={{overflowX:"auto"}}>
-          <table style={{width:"100%",borderCollapse:"collapse",border:"2px solid #111",minWidth:900,tableLayout:"fixed"}}>
+          <table style={{width:"100%",borderCollapse:"collapse",border:"2px solid #111",minWidth:900,tableLayout:"fixed",fontFamily:"inherit",fontVariantNumeric:"tabular-nums"}}>
             <colgroup>{Array.from({length:10}).map((_,i)=><col key={i} />)}<col style={{width:36}} /></colgroup>
             <thead><tr>{["상품명","수량","정상가","판매가","쿠폰","행사가","개당 가격","적립금","할인율","사은품",""].map((h,i)=><th key={i} style={h==="행사가"?{...th,background:"#FFE066",color:"#B42318",fontSize:14}:th}>{h}</th>)}</tr></thead>
             <tbody>{rows.map((r)=>{
