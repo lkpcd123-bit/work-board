@@ -50,6 +50,69 @@ const ROLES = [{ id:"admin",label:"관리자" }];
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
+// 행사 가격표: 표(그룹)마다 상품 줄 — 행사가=판매가−쿠폰, 개당=행사가÷수량, 적립금=행사가×적립률, 할인율=1−행사가÷정상가
+const newPriceRow=()=>({id:uid(),name:"",qty:"",list:"",sale:"",coupon:"",gift:""});
+const PRICE_SAMPLE=[["대용량 1통",1,52800,27800,0],["대용량 3통",3,158400,69800,0],["대용량 5통",5,264000,108800,0]];
+function PriceView({tables,canEdit,commit,me}){
+  const upd=(id,fn)=>commit((d)=>({...d,priceTables:(d.priceTables||[]).map((t)=>t.id===id?{...fn(t),updatedAt:Date.now()}:t),updatedAt:Date.now()}),[]);
+  const add=(sample)=>commit((d)=>({...d,priceTables:[...(d.priceTables||[]),{id:uid(),name:sample?"공동구매":"새 가격표",rate:"1",rows:sample?PRICE_SAMPLE.map(([name,qty,list,sale,coupon])=>({...newPriceRow(),name,qty:String(qty),list:String(list),sale:String(sale),coupon:String(coupon)})):[newPriceRow(),newPriceRow(),newPriceRow()],createdAt:Date.now(),updatedAt:Date.now(),createdBy:me||"익명"}],updatedAt:Date.now()}),[]);
+  const del=(t)=>{if(window.confirm(`"${t.name}" 표를 삭제할까요?`))upd(t.id,(x)=>({...x,deleted:true}));};
+  const th={padding:"8px 10px",fontSize:13,fontWeight:800,borderBottom:"1.5px solid #111",textAlign:"center",whiteSpace:"nowrap"};
+  const td={padding:"4px 6px",fontSize:13.5,textAlign:"center",borderBottom:"1px solid var(--line)"};
+  const ip={width:"100%",border:"1px solid transparent",background:"transparent",textAlign:"center",fontSize:13.5,padding:"5px 4px",borderRadius:5,fontFamily:"inherit"};
+  // 칸 입력: 포커스를 잃을 때 한 번만 저장
+  const Cell=({t,r,k,w,left})=><input style={{...ip,width:w||"100%",textAlign:left?"left":"center"}} disabled={!canEdit} key={r.id+k+(r[k]??"")} defaultValue={r[k]??""}
+    onFocus={(e)=>{e.target.style.border="1px solid #0C66E4";e.target.style.background="#fff";}}
+    onBlur={(e)=>{e.target.style.border="1px solid transparent";e.target.style.background="transparent";const v=e.target.value;if(v!==(r[k]??""))upd(t.id,(x)=>({...x,rows:x.rows.map((q)=>q.id===r.id?{...q,[k]:v}:q)}));}}
+    onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} />;
+  return(
+    <div>
+      <div className="panel" style={{padding:"12px 16px",marginBottom:12,display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+        <b style={{fontSize:15}}>행사 가격 관리</b>
+        {canEdit&&<button className="btn-save" onClick={()=>add(false)}>+ 가격표 추가</button>}
+        <span style={{fontSize:12,color:"var(--ink3)"}}>정상가·판매가·쿠폰·수량만 넣으면 행사가·개당 가격·적립금·할인율이 자동 계산됩니다</span>
+      </div>
+      {tables.length===0&&<div className="panel" style={{padding:30,textAlign:"center",color:"var(--ink3)"}}>
+        아직 가격표가 없습니다.{canEdit&&<div style={{marginTop:12}}><button className="btn-save" onClick={()=>add(true)}>예시(공동구매)로 시작</button></div>}
+      </div>}
+      {tables.map((t)=>{
+        const rows=t.rows||[],rate=pNum(t.rate);
+        return(
+        <div key={t.id} className="panel" style={{padding:"14px 16px",marginBottom:14}}>
+          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:8,flexWrap:"wrap"}}>
+            <input key={t.id+"n"+t.name} disabled={!canEdit} defaultValue={t.name} onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} onBlur={(e)=>{const v=e.target.value.trim();if(v&&v!==t.name)upd(t.id,(x)=>({...x,name:v}));}}
+              style={{fontSize:14,fontWeight:800,background:"#FFF2CC",border:"1.5px solid #111",borderRadius:4,padding:"5px 12px",minWidth:160}} />
+            <span style={{fontSize:12,color:"var(--ink3)"}}>적립률</span>
+            <input key={t.id+"r"+t.rate} disabled={!canEdit} defaultValue={t.rate??"1"} style={{width:56,textAlign:"center",border:"1px solid var(--line)",borderRadius:6,padding:"4px 6px",fontSize:13}}
+              onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} onBlur={(e)=>{if(e.target.value!==(t.rate??"1"))upd(t.id,(x)=>({...x,rate:e.target.value}));}} /><span style={{fontSize:12,color:"var(--ink3)"}}>%</span>
+            <span style={{flex:1}} />
+            {canEdit&&<button className="btn ghost" style={{fontSize:12,padding:"4px 10px"}} onClick={()=>upd(t.id,(x)=>({...x,rows:[...(x.rows||[]),newPriceRow()]}))}>+ 줄 추가</button>}
+            {canEdit&&<button style={{background:"none",border:"none",color:"var(--danger)",cursor:"pointer",fontSize:12,fontWeight:700}} onClick={()=>del(t)}>표 삭제</button>}
+          </div>
+          <div style={{overflowX:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse",border:"2px solid #111",minWidth:900}}>
+            <thead><tr>{["상품명","수량","정상가","판매가","쿠폰","행사가","개당 가격","적립금","할인율","사은품",""].map((h,i)=><th key={i} style={th}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map((r)=>{
+              const list=pNum(r.list),sale=pNum(r.sale),coupon=pNum(r.coupon),qty=pNum(r.qty),act=sale-coupon,has=sale>0;
+              return(<tr key={r.id}>
+                <td style={td}><Cell t={t} r={r} k="name" left /></td>
+                <td style={{...td,width:60}}><Cell t={t} r={r} k="qty" /></td>
+                <td style={td}><Cell t={t} r={r} k="list" /></td>
+                <td style={td}><Cell t={t} r={r} k="sale" /></td>
+                <td style={td}><Cell t={t} r={r} k="coupon" /></td>
+                <td style={{...td,fontWeight:800}}>{has?fWon(act):"-"}</td>
+                <td style={td}>{has&&qty>0?fWon(act/qty):"-"}</td>
+                <td style={td}>{has?fWon(act*rate/100):"-"}</td>
+                <td style={{...td,fontWeight:800}}>{has&&list>0?Math.round((1-act/list)*100)+"%":"-"}</td>
+                <td style={{...td,minWidth:160}}><Cell t={t} r={r} k="gift" /></td>
+                <td style={{...td,width:30}}>{canEdit&&<button title="줄 삭제" style={{background:"none",border:"none",color:"var(--ink3)",cursor:"pointer",fontSize:14}} onClick={()=>upd(t.id,(x)=>({...x,rows:x.rows.filter((q)=>q.id!==r.id)}))}>×</button>}</td>
+              </tr>);})}</tbody>
+          </table>
+          </div>
+        </div>);})}
+    </div>
+  );
+}
 function ScheduleView({uid, saveBlocks: _save}) {
         const DAYS=["월","화","수","목","금"];
         const today=new Date();
@@ -511,7 +574,7 @@ const noteKeyDown = (e, val, set) => {
 const dayDiff = (d) => !d ? null : Math.round((new Date(d+"T00:00:00") - new Date(todayStr()+"T00:00:00")) / 86400000);
 const fmtTs = (ts) => { const d=new Date(ts),p=(n)=>String(n).padStart(2,"0"); return `${String(d.getFullYear()).slice(2)}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const nextDue = (due, repeat) => { const b=due?new Date(due+"T00:00:00"):new Date(); if(repeat==="daily")b.setDate(b.getDate()+1); else if(repeat==="weekly")b.setDate(b.getDate()+7); else if(repeat==="biweekly")b.setDate(b.getDate()+14); else if(repeat==="monthly")b.setMonth(b.getMonth()+1); else return due; return b.toISOString().slice(0,10); };
-const emptyData = () => ({ promos:[],promoProducts:[],promoDefaults:null,todos:[],tasks:[],routines:[],checkitems:[],members:[],channels:DEFAULT_CHANNELS,channelsUpdatedAt:0,types:TYPES,typesUpdatedAt:0,monthlies:[],routineCats:["오전","오후"],routineCatsUpdatedAt:0,rItems:[],colLabels:{},colLabelsUpdatedAt:0,boardTabs:null,boardTabsUpdatedAt:0,memoItems:[],reportItems:[],notifications:[],mindmaps:[],refs:[],refCats:["디자인","마케팅","경쟁사","콘텐츠"],stockData:{naver:[],coupang:[]},stockOrderTs:{naver:0,coupang:0},stockSafe:{},reorderRequests:[],inboundPlans:[],tabOrder:[],hiddenTabs:[],tabFolders:[],tabConfigUpdatedAt:0,edProducts:{보틀:[],대용량:[],파우치:[]},edMasterImages:{보틀:[],대용량:[],파우치:[]},edSavedSummaries:[],edUpdatedAt:0,log:[],updatedAt:0 });
+const emptyData = () => ({ priceTables:[],promos:[],promoProducts:[],promoDefaults:null,todos:[],tasks:[],routines:[],checkitems:[],members:[],channels:DEFAULT_CHANNELS,channelsUpdatedAt:0,types:TYPES,typesUpdatedAt:0,monthlies:[],routineCats:["오전","오후"],routineCatsUpdatedAt:0,rItems:[],colLabels:{},colLabelsUpdatedAt:0,boardTabs:null,boardTabsUpdatedAt:0,memoItems:[],reportItems:[],notifications:[],mindmaps:[],refs:[],refCats:["디자인","마케팅","경쟁사","콘텐츠"],stockData:{naver:[],coupang:[]},stockOrderTs:{naver:0,coupang:0},stockSafe:{},reorderRequests:[],inboundPlans:[],tabOrder:[],hiddenTabs:[],tabFolders:[],tabConfigUpdatedAt:0,edProducts:{보틀:[],대용량:[],파우치:[]},edMasterImages:{보틀:[],대용량:[],파우치:[]},edSavedSummaries:[],edUpdatedAt:0,log:[],updatedAt:0 });
 // Firestore 문서 1MiB 한도 대응: 삭제된 항목은 내용을 비우고 id/deleted/시각만 남긴다.
 // (묘비는 유지 → 다른 기기의 오래된 사본이 병합 때 되살아나지 않음. 원본 내용은 일일 백업에 남아 있음)
 // 행사 손익 자동 계산. ov[k]에 값이 있으면 그 값을 우선(직접 수정), 없으면 자동값
@@ -655,7 +718,7 @@ const downloadJson=(obj,name)=>{
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
   }catch(e){}
 };
-const SLIM_KEYS = ["tasks","routines","checkitems","rItems","memoItems","todos","monthlies","reportItems","mindmaps","refs","promos","promoProducts","inboundPlans","reorderRequests","cafe24_schedules","cafe24_schedules_kualo"];
+const SLIM_KEYS = ["priceTables","tasks","routines","checkitems","rItems","memoItems","todos","monthlies","reportItems","mindmaps","refs","promos","promoProducts","inboundPlans","reorderRequests","cafe24_schedules","cafe24_schedules_kualo"];
 const TOMB_KEYS = ["id","deleted","updatedAt","createdAt"];
 const slimDeleted = (d) => {
   let n = d;
@@ -685,6 +748,7 @@ function mergeData(r,l) {
   const roMap=new Map(); [...(r.reorderRequests||[]),...(l.reorderRequests||[])].forEach(t=>{const p=roMap.get(t.id);if(!p||(t.updatedAt||t.createdAt||0)>=(p.updatedAt||p.createdAt||0))roMap.set(t.id,t);});
   const refMap=new Map(); [...(r.refs||[]),...(l.refs||[])].forEach(t=>{const p=refMap.get(t.id);if(!p||(t.updatedAt||t.createdAt||0)>=(p.updatedAt||p.createdAt||0))refMap.set(t.id,t);});
   const promoMap=new Map(); [...(r.promos||[]),...(l.promos||[])].forEach(t=>{const p=promoMap.get(t.id);if(!p||(t.updatedAt||t.createdAt||0)>=(p.updatedAt||p.createdAt||0))promoMap.set(t.id,t);});
+  const ptMap=new Map(); [...(r.priceTables||[]),...(l.priceTables||[])].forEach(t=>{const p=ptMap.get(t.id);if(!p||(t.updatedAt||t.createdAt||0)>=(p.updatedAt||p.createdAt||0))ptMap.set(t.id,t);});
   const ppMap=new Map(); [...(r.promoProducts||[]),...(l.promoProducts||[])].forEach(t=>{const p=ppMap.get(t.id);if(!p||(t.updatedAt||0)>=(p.updatedAt||0))ppMap.set(t.id,t);});
   const c24kMap=new Map(); [...(r.cafe24_schedules_kualo||[]),...(l.cafe24_schedules_kualo||[])].forEach(t=>{const p=c24kMap.get(t.id);if(!p||(t.updatedAt||t.createdAt||0)>=(p.updatedAt||p.createdAt||0))c24kMap.set(t.id,t);});
   const c24Map=new Map(); [...(r.cafe24_schedules||[]),...(l.cafe24_schedules||[])].forEach(t=>{const p=c24Map.get(t.id);if(!p||(t.updatedAt||t.createdAt||0)>=(p.updatedAt||p.createdAt||0))c24Map.set(t.id,t);});
@@ -702,6 +766,7 @@ function mergeData(r,l) {
     refs:[...refMap.values()],
     promos:[...promoMap.values()],
     promoProducts:[...ppMap.values()],
+    priceTables:[...ptMap.values()],
     promoDefaults:((l.promoDefaults?.updatedAt||0)>=(r.promoDefaults?.updatedAt||0)?l.promoDefaults:r.promoDefaults)||null,
     refCats:((l.updatedAt||0)>=(r.updatedAt||0)?l.refCats:r.refCats)||["디자인","마케팅","경쟁사","콘텐츠"],
     stockData:(()=>{
@@ -1415,6 +1480,7 @@ const ALL_TABS=[
   {id:"memo",label:"메모"},
   {id:"mindmap",label:"마인드맵"},
   {id:"ref",label:"기획실"},
+  {id:"price",label:"행사 가격"},
   {id:"schedule",label:"시간표"},
   {id:"issue",label:"이슈"},
   {id:"archive",label:"보관함"},
@@ -4536,6 +4602,7 @@ function Board() {
       )}
       {/* 시간표 */}
       {view==="schedule"&&<ScheduleView uid={uid} />}
+      {view==="price"&&<PriceView tables={(data.priceTables||[]).filter((t)=>!t.deleted).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))} canEdit={canEdit} commit={commit} me={me} />}
 
       {view==="stock"&&(
         <div>
