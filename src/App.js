@@ -81,7 +81,7 @@ function PriceView({tables,canEdit,commit,me}){
         <div key={t.id} className="panel" style={{padding:"14px 16px",marginBottom:14}}>
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:8,flexWrap:"wrap"}}>
             <input key={t.id+"n"+t.name} disabled={!canEdit} defaultValue={t.name} onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} onBlur={(e)=>{const v=e.target.value.trim();if(v&&v!==t.name)upd(t.id,(x)=>({...x,name:v}));}}
-              style={{fontSize:14,fontWeight:800,background:"#FFF2CC",border:"1.5px solid #111",borderRadius:4,padding:"5px 12px",minWidth:160}} />
+              style={{fontSize:14,fontWeight:800,background:"#FFF2CC",border:"1.5px solid #111",borderRadius:4,padding:"5px 12px",minWidth:200,textAlign:"center"}} />
             <span style={{fontSize:12,color:"var(--ink3)"}}>적립률</span>
             <input key={t.id+"r"+t.rate} disabled={!canEdit} defaultValue={t.rate??"1"} style={{width:56,textAlign:"center",border:"1px solid var(--line)",borderRadius:6,padding:"4px 6px",fontSize:13}}
               onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} onBlur={(e)=>{if(e.target.value!==(t.rate??"1"))upd(t.id,(x)=>({...x,rate:e.target.value}));}} /><span style={{fontSize:12,color:"var(--ink3)"}}>%</span>
@@ -90,22 +90,23 @@ function PriceView({tables,canEdit,commit,me}){
             {canEdit&&<button style={{background:"none",border:"none",color:"var(--danger)",cursor:"pointer",fontSize:12,fontWeight:700}} onClick={()=>del(t)}>표 삭제</button>}
           </div>
           <div style={{overflowX:"auto"}}>
-          <table style={{width:"100%",borderCollapse:"collapse",border:"2px solid #111",minWidth:900}}>
-            <thead><tr>{["상품명","수량","정상가","판매가","쿠폰","행사가","개당 가격","적립금","할인율","사은품",""].map((h,i)=><th key={i} style={th}>{h}</th>)}</tr></thead>
+          <table style={{width:"100%",borderCollapse:"collapse",border:"2px solid #111",minWidth:900,tableLayout:"fixed"}}>
+            <colgroup>{Array.from({length:10}).map((_,i)=><col key={i} />)}<col style={{width:36}} /></colgroup>
+            <thead><tr>{["상품명","수량","정상가","판매가","쿠폰","행사가","개당 가격","적립금","할인율","사은품",""].map((h,i)=><th key={i} style={h==="행사가"?{...th,background:"#FFE066",color:"#B42318",fontSize:14}:th}>{h}</th>)}</tr></thead>
             <tbody>{rows.map((r)=>{
               const list=pNum(r.list),sale=pNum(r.sale),coupon=pNum(r.coupon),qty=pNum(r.qty),act=sale-coupon,has=sale>0;
               return(<tr key={r.id}>
-                <td style={td}><Cell t={t} r={r} k="name" left /></td>
-                <td style={{...td,width:60}}><Cell t={t} r={r} k="qty" /></td>
+                <td style={td}><Cell t={t} r={r} k="name" /></td>
+                <td style={td}><Cell t={t} r={r} k="qty" /></td>
                 <td style={td}><Cell t={t} r={r} k="list" /></td>
                 <td style={td}><Cell t={t} r={r} k="sale" /></td>
                 <td style={td}><Cell t={t} r={r} k="coupon" /></td>
-                <td style={{...td,fontWeight:800}}>{has?fWon(act):"-"}</td>
+                <td style={{...td,fontWeight:900,fontSize:17,background:"#FFF3B0",color:"#B42318"}}>{has?fWon(act):"-"}</td>
                 <td style={td}>{has&&qty>0?fWon(act/qty):"-"}</td>
                 <td style={td}>{has?fWon(act*rate/100):"-"}</td>
                 <td style={{...td,fontWeight:800}}>{has&&list>0?Math.round((1-act/list)*100)+"%":"-"}</td>
-                <td style={{...td,minWidth:160}}><Cell t={t} r={r} k="gift" /></td>
-                <td style={{...td,width:30}}>{canEdit&&<button title="줄 삭제" style={{background:"none",border:"none",color:"var(--ink3)",cursor:"pointer",fontSize:14}} onClick={()=>upd(t.id,(x)=>({...x,rows:x.rows.filter((q)=>q.id!==r.id)}))}>×</button>}</td>
+                <td style={td}><Cell t={t} r={r} k="gift" /></td>
+                <td style={td}>{canEdit&&<button title="줄 삭제" style={{background:"none",border:"none",color:"var(--ink3)",cursor:"pointer",fontSize:14}} onClick={()=>upd(t.id,(x)=>({...x,rows:x.rows.filter((q)=>q.id!==r.id)}))}>×</button>}</td>
               </tr>);})}</tbody>
           </table>
           </div>
