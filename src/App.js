@@ -3140,7 +3140,7 @@ function Board() {
     <div className="wb">
       <style>{CSS}</style>
       <div className="topbar">
-        <div className="brand"><span className="logo">W</span>업무 보드</div>
+        <div className="brand"><span className="logo">W</span>김현민 업무</div>
         <span className="spacer" />
         <button className="who" onClick={()=>setPwChange({cur:"",next:"",next2:""})} title="비밀번호 변경">
           <span className="av">{(me||"?").slice(0,1)}</span>
