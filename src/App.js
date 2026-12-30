@@ -60,6 +60,7 @@ function PriceView({tables:allTables,canEdit,commit,me}){
   const tables=allTables.filter((t)=>catOf(t)===cat);
   const upd=(id,fn)=>commit((d)=>({...d,priceTables:(d.priceTables||[]).map((t)=>t.id===id?{...fn(t),updatedAt:Date.now()}:t),updatedAt:Date.now()}),[]);
   const add=(sample)=>commit((d)=>({...d,priceTables:[...(d.priceTables||[]),{id:uid(),cat,name:sample?"공동구매":"새 가격표",rate:"1",rows:sample?PRICE_SAMPLE.map(([name,qty,list,sale,coupon])=>({...newPriceRow(),name,qty:String(qty),list:String(list),sale:String(sale),coupon:String(coupon)})):[newPriceRow(),newPriceRow(),newPriceRow()],createdAt:Date.now(),updatedAt:Date.now(),createdBy:me||"익명"}],updatedAt:Date.now()}),[]);
+  const copy=(t)=>commit((d)=>({...d,priceTables:[...(d.priceTables||[]),{...t,id:uid(),name:t.name+" (복사)",rows:(t.rows||[]).map((q)=>({...q,id:uid()})),createdAt:Date.now(),updatedAt:Date.now(),createdBy:me||"익명"}],updatedAt:Date.now()}),[]);
   const del=(t)=>{if(window.confirm(`"${t.name}" 표를 삭제할까요?`))upd(t.id,(x)=>({...x,deleted:true}));};
   const th={padding:"8px 10px",fontSize:13,fontWeight:800,borderBottom:"1.5px solid #111",textAlign:"center",whiteSpace:"nowrap"};
   const td={padding:"4px 6px",fontSize:13.5,textAlign:"center",borderBottom:"1px solid var(--line)"};
@@ -95,6 +96,7 @@ function PriceView({tables:allTables,canEdit,commit,me}){
             <span style={{flex:1}} />
             {canEdit&&<select value={catOf(t)} onChange={(e)=>upd(t.id,(x)=>({...x,cat:e.target.value}))} title="다른 분류로 이동" style={{fontSize:12,border:"1px solid var(--line)",borderRadius:6,padding:"3px 6px"}}>{PRICE_CATS.map((c)=><option key={c} value={c}>{c}</option>)}</select>}
             {canEdit&&<button className="btn ghost" style={{fontSize:12,padding:"4px 10px"}} onClick={()=>upd(t.id,(x)=>({...x,rows:[...(x.rows||[]),newPriceRow()]}))}>+ 줄 추가</button>}
+            {canEdit&&<button className="btn ghost" style={{fontSize:12,padding:"4px 10px"}} onClick={()=>copy(t)}>표 복사</button>}
             {canEdit&&<button style={{background:"none",border:"none",color:"var(--danger)",cursor:"pointer",fontSize:12,fontWeight:700}} onClick={()=>del(t)}>표 삭제</button>}
           </div>
           <div style={{overflowX:"auto"}}>
