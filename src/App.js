@@ -53,9 +53,13 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7
 // 행사 가격표: 표(그룹)마다 상품 줄 — 행사가=판매가−쿠폰, 개당=행사가÷수량, 적립금=행사가×적립률, 할인율=1−행사가÷정상가
 const newPriceRow=()=>({id:uid(),name:"",qty:"",list:"",sale:"",coupon:"",gift:""});
 const PRICE_SAMPLE=[["대용량 1통",1,52800,27800,0],["대용량 3통",3,158400,69800,0],["대용량 5통",5,264000,108800,0]];
-function PriceView({tables,canEdit,commit,me}){
+const PRICE_CATS=["대용량","파우치","애사비","쿠알로"];
+function PriceView({tables:allTables,canEdit,commit,me}){
+  const [cat,setCat]=useState(PRICE_CATS[0]);
+  const catOf=(t)=>PRICE_CATS.includes(t.cat)?t.cat:PRICE_CATS[0];
+  const tables=allTables.filter((t)=>catOf(t)===cat);
   const upd=(id,fn)=>commit((d)=>({...d,priceTables:(d.priceTables||[]).map((t)=>t.id===id?{...fn(t),updatedAt:Date.now()}:t),updatedAt:Date.now()}),[]);
-  const add=(sample)=>commit((d)=>({...d,priceTables:[...(d.priceTables||[]),{id:uid(),name:sample?"공동구매":"새 가격표",rate:"1",rows:sample?PRICE_SAMPLE.map(([name,qty,list,sale,coupon])=>({...newPriceRow(),name,qty:String(qty),list:String(list),sale:String(sale),coupon:String(coupon)})):[newPriceRow(),newPriceRow(),newPriceRow()],createdAt:Date.now(),updatedAt:Date.now(),createdBy:me||"익명"}],updatedAt:Date.now()}),[]);
+  const add=(sample)=>commit((d)=>({...d,priceTables:[...(d.priceTables||[]),{id:uid(),cat,name:sample?"공동구매":"새 가격표",rate:"1",rows:sample?PRICE_SAMPLE.map(([name,qty,list,sale,coupon])=>({...newPriceRow(),name,qty:String(qty),list:String(list),sale:String(sale),coupon:String(coupon)})):[newPriceRow(),newPriceRow(),newPriceRow()],createdAt:Date.now(),updatedAt:Date.now(),createdBy:me||"익명"}],updatedAt:Date.now()}),[]);
   const del=(t)=>{if(window.confirm(`"${t.name}" 표를 삭제할까요?`))upd(t.id,(x)=>({...x,deleted:true}));};
   const th={padding:"8px 10px",fontSize:13,fontWeight:800,borderBottom:"1.5px solid #111",textAlign:"center",whiteSpace:"nowrap"};
   const td={padding:"4px 6px",fontSize:13.5,textAlign:"center",borderBottom:"1px solid var(--line)"};
@@ -67,13 +71,16 @@ function PriceView({tables,canEdit,commit,me}){
     onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} />;
   return(
     <div>
+      <div className="ckpills">
+        {PRICE_CATS.map((c)=><button key={c} className={"ckpill"+(cat===c?" on":"")} onClick={()=>setCat(c)}>{c}<em>{allTables.filter((t)=>catOf(t)===c).length}</em></button>)}
+      </div>
       <div className="panel" style={{padding:"12px 16px",marginBottom:12,display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-        <b style={{fontSize:15}}>행사 가격 관리</b>
+        <b style={{fontSize:15}}>{cat} 행사 가격</b>
         {canEdit&&<button className="btn-save" onClick={()=>add(false)}>+ 가격표 추가</button>}
         <span style={{fontSize:12,color:"var(--ink3)"}}>정상가·판매가·쿠폰·수량만 넣으면 행사가·개당 가격·적립금·할인율이 자동 계산됩니다</span>
       </div>
       {tables.length===0&&<div className="panel" style={{padding:30,textAlign:"center",color:"var(--ink3)"}}>
-        아직 가격표가 없습니다.{canEdit&&<div style={{marginTop:12}}><button className="btn-save" onClick={()=>add(true)}>예시(공동구매)로 시작</button></div>}
+        {cat}에 가격표가 없습니다.{canEdit&&<div style={{marginTop:12}}><button className="btn-save" onClick={()=>add(true)}>예시(공동구매)로 시작</button></div>}
       </div>}
       {tables.map((t)=>{
         const rows=t.rows||[],rate=pNum(t.rate);
@@ -86,6 +93,7 @@ function PriceView({tables,canEdit,commit,me}){
             <input key={t.id+"r"+t.rate} disabled={!canEdit} defaultValue={t.rate??"1"} style={{width:56,textAlign:"center",border:"1px solid var(--line)",borderRadius:6,padding:"4px 6px",fontSize:13}}
               onKeyDown={(e)=>{if(e.key==="Enter")e.target.blur();}} onBlur={(e)=>{if(e.target.value!==(t.rate??"1"))upd(t.id,(x)=>({...x,rate:e.target.value}));}} /><span style={{fontSize:12,color:"var(--ink3)"}}>%</span>
             <span style={{flex:1}} />
+            {canEdit&&<select value={catOf(t)} onChange={(e)=>upd(t.id,(x)=>({...x,cat:e.target.value}))} title="다른 분류로 이동" style={{fontSize:12,border:"1px solid var(--line)",borderRadius:6,padding:"3px 6px"}}>{PRICE_CATS.map((c)=><option key={c} value={c}>{c}</option>)}</select>}
             {canEdit&&<button className="btn ghost" style={{fontSize:12,padding:"4px 10px"}} onClick={()=>upd(t.id,(x)=>({...x,rows:[...(x.rows||[]),newPriceRow()]}))}>+ 줄 추가</button>}
             {canEdit&&<button style={{background:"none",border:"none",color:"var(--danger)",cursor:"pointer",fontSize:12,fontWeight:700}} onClick={()=>del(t)}>표 삭제</button>}
           </div>
