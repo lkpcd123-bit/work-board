@@ -1448,6 +1448,19 @@ function Board() {
   const tabFolders=useMemo(()=>data.tabFolders||[],[data.tabFolders]);
   const saveTabConfig=(patch)=>commit((d)=>({...d,...patch,tabConfigUpdatedAt:Date.now(),updatedAt:Date.now()}),[]);
   const saveTabFolders=(folders)=>saveTabConfig({tabFolders:folders});
+  // 탭 바 순서: 탭 id + 폴더("f:id")를 한 줄로 섞어서 관리 → 폴더 위치도 드래그/▲▼로 변경
+  const barIds=useMemo(()=>{
+    const vis=visibleTabs.map((t)=>t.id),fids=tabFolders.map((f)=>"f:"+f.id),seen=new Set(),out=[];
+    tabOrder.forEach((id)=>{if((vis.includes(id)||fids.includes(id))&&!seen.has(id)){seen.add(id);out.push(id);}});
+    [...vis,...fids].forEach((id)=>{if(!seen.has(id)){seen.add(id);out.push(id);}});
+    return out;
+  },[tabOrder,visibleTabs,tabFolders]);
+  const moveBar=(fromId,toId)=>{
+    const fi=barIds.indexOf(fromId),ti=barIds.indexOf(toId);if(fi<0||ti<0||fi===ti)return;
+    const next=[...barIds];const [m]=next.splice(fi,1);next.splice(ti,0,m);
+    saveTabConfig({tabOrder:[...next,...hiddenTabs]});
+  };
+  const shiftBar=(id,dir)=>{const i=barIds.indexOf(id),j=i+dir;if(i<0||j<0||j>=barIds.length)return;moveBar(id,barIds[j]);};
   const [q, setQ] = useState("");
   const [fCh] = useState("전체");
   const [fOwner, setFOwner] = useState("전체");
@@ -3160,29 +3173,9 @@ function Board() {
         <button className="ghostw" onClick={logout}>로그아웃</button>
       </div>
       <div className="tabs">
-        {visibleTabs.map((t)=>{
-          const badgeMap={board:live.length,routine:rItems.filter((it)=>!(it.checkins||{})[riDate]).length,monthly:mlyByMonth(mlyDate).filter((m)=>!m.done).length,checklist:checkitems.filter((c)=>!c.done).length,memo:memoItems.length,issue:allIssues.filter((i)=>!i.resolved).length,archive:archived.length};
-          const n=badgeMap[t.id]??null;
-          return(
-          <button key={t.id}
-            draggable
-            onDragStart={()=>setTabDragId(t.id)}
-            onDragOver={(e)=>e.preventDefault()}
-            onDrop={()=>{
-              if(!tabDragId||tabDragId===t.id)return;
-              const cur=visibleTabs.map((x)=>x.id);
-              const fi=cur.indexOf(tabDragId);const ti=cur.indexOf(t.id);
-              if(fi<0||ti<0)return;
-              const next=[...cur];const [m]=next.splice(fi,1);next.splice(ti,0,m);
-              saveTabConfig({tabOrder:[...next,...hiddenTabs]});setTabDragId(null);
-            }}
-            onDragEnd={()=>setTabDragId(null)}
-            className={"tab"+(view===t.id?" sel":"")} onClick={()=>setView(t.id)}>
-            {t.label}{n!==null&&<em>{n}</em>}
-          </button>
-        );})}
-        {tabFolders.map((folder)=>(
-          <div key={folder.id} style={{position:"relative"}} className="tab-folder-wrap">
+        {barIds.map((bid)=>{
+          if(bid.startsWith("f:")){const folder=tabFolders.find((f)=>"f:"+f.id===bid);if(!folder)return null;return(
+            <div key={bid} style={{position:"relative",opacity:tabDragId===bid?.4:1}} className="tab-folder-wrap" draggable onDragStart={()=>setTabDragId(bid)} onDragOver={(e)=>e.preventDefault()} onDrop={()=>{if(tabDragId)moveBar(tabDragId,bid);setTabDragId(null);}} onDragEnd={()=>setTabDragId(null)}>
             <button className={"tab"} style={{display:"flex",alignItems:"center",gap:4}}
               onClick={(e)=>{e.currentTarget.nextSibling.style.display=e.currentTarget.nextSibling.style.display==="block"?"none":"block";}}>
               📁 {folder.name} <span style={{fontSize:10}}>▾</span>
@@ -3192,8 +3185,22 @@ function Board() {
                 <button key={tabId} className={"tab"+(view===tabId?" sel":"")} style={{display:"block",width:"100%",textAlign:"left",borderRadius:6,marginBottom:2}} onClick={()=>setView(tabId)}>{t.label}</button>
               );})}
             </div>
-          </div>
-        ))}
+          </div>);}
+          const t=ALL_TABS.find((x)=>x.id===bid);if(!t)return null;
+
+          const badgeMap={board:live.length,routine:rItems.filter((it)=>!(it.checkins||{})[riDate]).length,monthly:mlyByMonth(mlyDate).filter((m)=>!m.done).length,checklist:checkitems.filter((c)=>!c.done).length,memo:memoItems.length,issue:allIssues.filter((i)=>!i.resolved).length,archive:archived.length};
+          const n=badgeMap[t.id]??null;
+          return(
+          <button key={t.id}
+            draggable
+            onDragStart={()=>setTabDragId(t.id)}
+            onDragOver={(e)=>e.preventDefault()}
+            onDrop={()=>{if(tabDragId)moveBar(tabDragId,t.id);setTabDragId(null);}}
+            onDragEnd={()=>setTabDragId(null)}
+            className={"tab"+(view===t.id?" sel":"")} onClick={()=>setView(t.id)}>
+            {t.label}{n!==null&&<em>{n}</em>}
+          </button>
+        );})}
         <button title="탭 관리" onClick={()=>setTabMgr(true)} style={{background:"none",border:"none",cursor:"pointer",fontSize:16,color:"var(--ink3)",padding:"0 6px",flexShrink:0}}>⚙</button>
       </div>
       <div className="page">
@@ -4452,11 +4459,8 @@ function Board() {
                   onDragStart={()=>setTabDragId(t.id)}
                   onDragOver={(e)=>e.preventDefault()}
                   onDrop={()=>{
-                    if(!tabDragId||tabDragId===t.id)return;
-                    const cur=visibleTabs.map((x)=>x.id);
-                    const fi=cur.indexOf(tabDragId);const ti=cur.indexOf(t.id);
-                    const next=[...cur];const [m]=next.splice(fi,1);next.splice(ti,0,m);
-                    saveTabConfig({tabOrder:next});setTabDragId(null);
+                    if(tabDragId&&tabDragId!==t.id)moveBar(tabDragId,t.id);
+                    setTabDragId(null);
                   }}
                   onDragEnd={()=>setTabDragId(null)}
                   style={{display:"flex",alignItems:"center",gap:14,padding:"14px 18px",borderRadius:10,border:"1px solid var(--line)",background:"var(--bg)",cursor:"grab"}}>
@@ -4491,6 +4495,8 @@ function Board() {
                   <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
                     <span style={{fontSize:16}}>📁</span>
                     <span style={{flex:1,fontSize:13,fontWeight:700}}>{folder.name}</span>
+                    <button title="왼쪽으로" style={{background:"none",border:"1px solid var(--line)",borderRadius:6,cursor:"pointer",fontSize:12,padding:"2px 8px"}} onClick={()=>shiftBar("f:"+folder.id,-1)}>◀</button>
+                    <button title="오른쪽으로" style={{background:"none",border:"1px solid var(--line)",borderRadius:6,cursor:"pointer",fontSize:12,padding:"2px 8px"}} onClick={()=>shiftBar("f:"+folder.id,1)}>▶</button>
                     <button style={{background:"none",border:"none",color:"var(--danger)",cursor:"pointer",fontSize:12,fontWeight:700}} onClick={()=>{
                       if(!window.confirm("폴더를 삭제할까요? 탭은 표시 중으로 돌아옵니다."))return;
                       const restored=(folder.tabs||[]);
